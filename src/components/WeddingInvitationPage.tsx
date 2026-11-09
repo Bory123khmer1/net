@@ -1,20 +1,23 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   Calendar,
   CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   ExternalLink,
   Heart,
   ImagePlus,
   MapPin,
-  MessageSquareHeart,
   Music,
   Pause,
+  Play,
   Send,
   Sparkles,
-  UserCheck,
   Users,
+  X,
   XCircle,
 } from 'lucide-react';
 import type {
@@ -59,6 +62,12 @@ function computeCountdown(targetIso: string): CountdownState {
   return { days, hours, minutes, seconds, isPast: false };
 }
 
+function getInitialChar(name: string): string {
+  const trimmed = (name || '').trim();
+  if (!trimmed) return 'ភ';
+  return Array.from(trimmed)[0].toUpperCase();
+}
+
 export function WeddingInvitationPage() {
   const { slug } = useParams<{ slug?: string }>();
   const [searchParams] = useSearchParams();
@@ -71,10 +80,12 @@ export function WeddingInvitationPage() {
   const [invitationError, setInvitationError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // Envelope & Audio state
+  // Envelope, Audio & Auto-Scroll state
   const [envelopeOpened, setEnvelopeOpened] = useState(false);
   const [isMusicPlaying, setIsMusicPlaying] = useState(false);
+  const [isAutoScrolling, setIsAutoScrolling] = useState(false);
   const [lang, setLang] = useState<Language>('km');
+  const scrollAccumulatorRef = useRef<number>(0);
 
   // Countdown state
   const [countdown, setCountdown] = useState<CountdownState>(() =>
@@ -100,8 +111,8 @@ export function WeddingInvitationPage() {
     text: string;
   } | null>(null);
 
-  // Selected gallery photo modal & upload state
-  const [selectedPhotoUrl, setSelectedPhotoUrl] = useState<string | null>(null);
+  // Lightbox index & upload state
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [uploadingPhotos, setUploadingPhotos] = useState(false);
 
   const compressFileToDataUrl = (file: File): Promise<string> =>
@@ -223,7 +234,9 @@ export function WeddingInvitationPage() {
         if (slug || tokenParam) {
           const identifier = slug || tokenParam;
           const query = tokenParam ? `?token=${encodeURIComponent(tokenParam)}` : '';
-          const invRes = await fetch(`/api/public/invitation/${encodeURIComponent(identifier)}${query}`);
+          const invRes = await fetch(
+            `/api/public/invitation/${encodeURIComponent(identifier)}${query}`
+          );
           const invData = await invRes.json();
           if (mounted) {
             if (invRes.ok && invData.ok && invData.invitation) {
@@ -272,8 +285,59 @@ export function WeddingInvitationPage() {
     return () => window.clearInterval(timer);
   }, [settings?.weddingDateISO]);
 
+  // Smooth Automatic Downward Scroll Engine ("ពេលចុចបើក auto អូសចុះក្រោម")
+  useEffect(() => {
+    if (!envelopeOpened || !isAutoScrolling || lightboxIndex !== null) {
+      return;
+    }
+
+    let rafId = 0;
+    let lastTimestamp = performance.now();
+
+    const stepScroll = (now: number) => {
+      const dt = Math.min(50, now - lastTimestamp);
+      lastTimestamp = now;
+
+      // ~52 pixels per second smooth cinematic reading speed
+      scrollAccumulatorRef.current += (dt / 1000) * 52;
+      if (scrollAccumulatorRef.current >= 1) {
+        const pxToScroll = Math.floor(scrollAccumulatorRef.current);
+        scrollAccumulatorRef.current -= pxToScroll;
+
+        const maxScrollTop =
+          document.documentElement.scrollHeight - window.innerHeight;
+        if (window.scrollY >= maxScrollTop - 2) {
+          setIsAutoScrolling(false);
+          return;
+        }
+        window.scrollBy(0, pxToScroll);
+      }
+
+      rafId = window.requestAnimationFrame(stepScroll);
+    };
+
+    const stopOnUserInteraction = () => {
+      setIsAutoScrolling(false);
+    };
+
+    window.addEventListener('wheel', stopOnUserInteraction, { passive: true });
+    window.addEventListener('touchstart', stopOnUserInteraction, { passive: true });
+    window.addEventListener('keydown', stopOnUserInteraction, { passive: true });
+
+    rafId = window.requestAnimationFrame(stepScroll);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener('wheel', stopOnUserInteraction);
+      window.removeEventListener('touchstart', stopOnUserInteraction);
+      window.removeEventListener('keydown', stopOnUserInteraction);
+    };
+  }, [envelopeOpened, isAutoScrolling, lightboxIndex]);
+
   const handleOpenEnvelope = async (startMusic: boolean) => {
     setEnvelopeOpened(true);
+    // Start smooth automatic downward scrolling immediately upon opening the envelope
+    setIsAutoScrolling(true);
     if (startMusic) {
       await weddingAudio.play();
     }
@@ -283,9 +347,14 @@ export function WeddingInvitationPage() {
     await weddingAudio.toggle();
   };
 
+  const handleToggleAutoScroll = () => {
+    setIsAutoScrolling((prev) => !prev);
+  };
+
   const handleSubmitRsvp = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!guestInvitation) return;
+    setIsAutoScrolling(false);
     setRsvpSubmitting(true);
     setRsvpFeedback(null);
 
@@ -317,7 +386,7 @@ export function WeddingInvitationPage() {
           type: 'success',
           text:
             rsvpStatusChoice === 'Confirmed'
-              ? 'សូមអរគុណ! ការបញ្ជាក់ចូលរួម (RSVP) របស់លោកអ្នកត្រូវបានរក្សាទុកដោយជោគជ័យ។ / Thank you! Your attendance confirmation has been saved.'
+              ? 'សូមអរគុណ! ការបញ្ជាក់ចូលរួម (RSVP) របស់លោកអ្នកត្រូវបានរក្សាទុក និងជូនដំណឹងទៅម្ចាស់កម្មវិធីរួចរាល់។ / Thank you! Your attendance confirmation has been saved.'
               : 'សូមអរគុណសម្រាប់ការជូនដំណឹងរបស់លោកអ្នក។ / Thank you for letting us know your response.',
         });
       } else {
@@ -339,6 +408,7 @@ export function WeddingInvitationPage() {
   const handleSubmitWish = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!wishName.trim() || !wishMessage.trim()) return;
+    setIsAutoScrolling(false);
     setWishSubmitting(true);
     setWishFeedback(null);
 
@@ -369,7 +439,7 @@ export function WeddingInvitationPage() {
           text:
             data.wish.status === 'Approved'
               ? 'សូមអរគុណសម្រាប់ពាក្យជូនពរដ៏មានអត្ថន័យរបស់លោកអ្នក! / Thank you for your heartfelt wedding blessing!'
-              : 'សូមអរគុណ! ពាក្យជូនពររបស់លោកអ្នកត្រូវបានរក្សាទុក និងរង់ចាំការអនុម័ត។ / Thank you! Your wedding wish has been saved.',
+              : 'សូមអរគុណ! ពាក្យជូនពររបស់លោកអ្នកត្រូវបានរក្សាទុក។ / Thank you! Your wedding wish has been saved.',
         });
       } else {
         setWishFeedback({
@@ -389,9 +459,9 @@ export function WeddingInvitationPage() {
 
   if (loading || !settings) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-[#FBF8F1] px-4 text-center">
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[#FAF6F0] px-4 text-center">
         <KhmerRoyalCrest className="w-24 h-24 animate-pulse mb-4" />
-        <p className="font-khmer-title text-lg text-[#8B6514]">ខេង សីលា &amp; សុឹង ផាណេត</p>
+        <p className="font-khmer-title text-lg text-[#87522C]">ខេង សីលា &amp; សុឹង ផាណេត</p>
         <p className="font-en-display text-xs tracking-[0.2em] text-[#6E5626] mt-1">
           KHENG SILA &amp; SUENG PHANET
         </p>
@@ -409,12 +479,45 @@ export function WeddingInvitationPage() {
   );
 
   const hasVenueConfigured = Boolean(
-    settings.venueNameKm || settings.venueNameEn || settings.venueAddressKm || settings.venueAddressEn
+    settings.venueNameKm ||
+      settings.venueNameEn ||
+      settings.venueAddressKm ||
+      settings.venueAddressEn ||
+      settings.googleMapsUrl ||
+      settings.googleMapsEmbedUrl
   );
 
+  const calendarUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(
+    `${settings.groomNameKm} & ${settings.brideNameKm} (${settings.coupleNameEn}) Wedding`
+  )}&dates=20261204T100000Z/20261204T150000Z&details=${encodeURIComponent(
+    `${settings.invitationTitleKm} — ${settings.coupleNameEn}\n${settings.weddingDateDisplayKm} (${settings.weddingTimeDisplayKm})\nទីតាំង / Map: ${settings.googleMapsUrl || 'https://maps.app.goo.gl/ofcQao6CbxrUWwQr8'}`
+  )}&location=${encodeURIComponent(
+    settings.venueNameEn || settings.venueNameKm || settings.googleMapsUrl || 'https://maps.app.goo.gl/ofcQao6CbxrUWwQr8'
+  )}`;
+
+  const galleryList =
+    settings.galleryPhotos && settings.galleryPhotos.length > 0
+      ? settings.galleryPhotos
+      : [
+          {
+            id: 'photo-1',
+            url: '/images/couple-1.jpg',
+            captionKm: 'ខេង សីលា & សុឹង ផាណេត',
+            captionEn: 'Kheng Sila & Sueng Phanet',
+          },
+        ];
+
   return (
-    <div className="min-h-screen bg-[#FBF8F1] text-[#2A2118] relative selection:bg-[#B88928]/20">
-      {/* Animated Envelope Opening Experience */}
+    <div className="min-h-screen bg-[#ECE5D8] text-[#2A2118] relative selection:bg-[#B88928]/20">
+      {/* Ambient Desktop Background Texture (framing the centered Sarserei column) */}
+      <div
+        className="pointer-events-none fixed inset-0 z-0 opacity-20 bg-cover bg-center blur-xl"
+        style={{
+          backgroundImage: `url('/assets/aistudio/photo_2026-11-09_08-13-36_2b83ccd5.jpg')`,
+        }}
+      />
+
+      {/* Animated 3D Physical Envelope Opening Experience */}
       <EnvelopeOpening
         settings={settings}
         guestInvitation={guestInvitation}
@@ -422,573 +525,437 @@ export function WeddingInvitationPage() {
         onOpenInvitation={handleOpenEnvelope}
       />
 
-      {/* Top Bar Contract: 3-zone single-row header */}
-      <header className="sticky top-0 z-30 flex items-center justify-between gap-8 px-6 py-3.5 bg-[#FBF8F1]/95 backdrop-blur-md border-b border-[#B88928]/25">
-        {/* Zone 1: Brand Title (single text element wordmark) */}
-        <a
-          href="#hero"
-          className="font-khmer-title text-sm sm:text-base text-[#8B6514] whitespace-nowrap shrink-0"
-        >
-          {settings.groomNameKm} &amp; {settings.brideNameKm}
-        </a>
-
-        {/* Zone 2: 5 concise single-line navigation links */}
-        <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-[#5C4414]">
-          <a
-            href="#invitation"
-            className="hover:text-[#8B6514] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
-          >
-            {lang === 'km' ? 'លិខិតអញ្ជើញ' : 'Invitation'}
-          </a>
-          <a
-            href="#schedule"
-            className="hover:text-[#8B6514] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
-          >
-            {lang === 'km' ? 'កម្មវិធីបុណ្យ' : 'Schedule'}
-          </a>
-          <a
-            href="#venue"
-            className="hover:text-[#8B6514] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
-          >
-            {lang === 'km' ? 'ទីតាំងពិធី' : 'Venue'}
-          </a>
-          <a
-            href="#gallery"
-            className="hover:text-[#8B6514] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
-          >
-            {lang === 'km' ? 'កម្រងរូបភាព' : 'Gallery'}
-          </a>
-          <a
-            href="#wishes"
-            className="hover:text-[#8B6514] hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
-          >
-            {lang === 'km' ? 'សៀវភៅជូនពរ' : 'Wishes'}
-          </a>
-        </nav>
-
-        {/* Zone 3: 1 Primary Action */}
-        <div className="flex items-center gap-3 shrink-0">
-          <a
-            href="#rsvp"
-            className="px-4 py-2 text-xs sm:text-sm font-medium text-[#FFFDF9] bg-[#8B6514] hover:bg-[#73520F] rounded-lg transition-colors whitespace-nowrap shrink-0"
-          >
-            {lang === 'km' ? 'បញ្ជាក់ការចូលរួម · RSVP' : 'Confirm RSVP'}
-          </a>
-        </div>
-      </header>
-
-      {/* Secondary Language & Audio Toolbar inside Hero (Respecting <15% mobile sticky cap) */}
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-[#6E5626]">
-        <div className="flex items-center gap-2">
+      {/* Floating Sarserei-Style Glass Controls (Top Right: Language Toggle) */}
+      <div className="fixed right-3 top-3 z-40 flex items-center gap-1.5 no-print">
+        <div className="glass-panel rounded-full p-1 flex items-center gap-1 shadow-sm">
           <button
             type="button"
             onClick={() => setLang('km')}
-            className={`px-3 py-1.5 rounded-md font-khmer-body transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            className={`px-2.5 py-1 rounded-full text-xs font-khmer-body transition-all cursor-pointer ${
               lang === 'km'
-                ? 'bg-[#8B6514] text-[#FFFDF9] font-medium'
-                : 'bg-[#F3E9D6] text-[#5C4414] hover:bg-[#E8D8BA]'
+                ? 'bg-foil text-white font-semibold shadow-2xs'
+                : 'text-[#5C4414] hover:text-[#2A2118]'
             }`}
           >
-            ភាសាខ្មែរ (Khmer)
+            ខ្មែរ
           </button>
           <button
             type="button"
             onClick={() => setLang('en')}
-            className={`px-3 py-1.5 rounded-md font-ui transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            className={`px-2.5 py-1 rounded-full text-xs font-ui transition-all cursor-pointer ${
               lang === 'en'
-                ? 'bg-[#8B6514] text-[#FFFDF9] font-medium'
-                : 'bg-[#F3E9D6] text-[#5C4414] hover:bg-[#E8D8BA]'
+                ? 'bg-foil text-white font-semibold shadow-2xs'
+                : 'text-[#5C4414] hover:text-[#2A2118]'
             }`}
           >
-            English
-          </button>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={handleToggleMusic}
-            className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-md bg-[#F3E9D6] hover:bg-[#E8D8BA] text-[#5C4414] border border-[#B88928]/30 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-          >
-            {isMusicPlaying ? (
-              <>
-                <Pause className="w-3.5 h-3.5 text-[#8B6514]" />
-                <span>ផ្អាកភ្លេង · Pause Music</span>
-              </>
-            ) : (
-              <>
-                <Music className="w-3.5 h-3.5 text-[#8B6514]" />
-                <span>បើកភ្លេងប្រពៃណី · Play Music</span>
-              </>
-            )}
+            EN
           </button>
         </div>
       </div>
 
-      {/* SECTION 1: HERO SECTION WITH COUPLE NAMES */}
-      <section id="hero" className="max-w-6xl mx-auto px-4 sm:px-6 pt-6 pb-16 sm:py-14">
-        <div className="relative rounded-2xl bg-[#FBF8F1] border border-[#B88928]/35 p-6 sm:p-10 lg:p-14 shadow-sm khmer-card-paper">
-          <KhmerCornerOrnament className="pointer-events-none absolute top-3 left-3 w-14 h-14 sm:w-20 sm:h-20" />
-          <KhmerCornerOrnament className="pointer-events-none absolute top-3 right-3 w-14 h-14 sm:w-20 sm:h-20 scale-x-[-1]" />
-          <KhmerCornerOrnament className="pointer-events-none absolute bottom-3 left-3 w-14 h-14 sm:w-20 sm:h-20 scale-y-[-1]" />
-          <KhmerCornerOrnament className="pointer-events-none absolute bottom-3 right-3 w-14 h-14 sm:w-20 sm:h-20 scale-[-1]" />
+      {/* Floating Bottom-Right Controls: Music Play/Pause + Auto-Scroll Down Toggle */}
+      {envelopeOpened && (
+        <div className="fixed right-3 bottom-4 z-40 flex flex-col items-end gap-2 no-print">
+          <button
+            type="button"
+            onClick={handleToggleAutoScroll}
+            title={
+              isAutoScrolling
+                ? 'ផ្អាកការអូសចុះក្រោមស្វ័យប្រវត្តិ · Pause Auto-Scroll'
+                : 'បន្តអូសចុះក្រោមស្វ័យប្រវត្តិ · Resume Auto-Scroll Down'
+            }
+            className={`glass-panel inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-xs font-khmer-body shadow-md transition-all cursor-pointer ${
+              isAutoScrolling
+                ? 'border-[#8B6514] text-[#87522C] font-semibold'
+                : 'text-[#5C4414] hover:text-[#2A2118]'
+            }`}
+          >
+            {isAutoScrolling ? (
+              <>
+                <ChevronDown className="w-3.5 h-3.5 text-[#8B6514] animate-bounce" />
+                <span>កំពុងអូសស្វ័យប្រវត្តិ · Auto-Scroll</span>
+              </>
+            ) : (
+              <>
+                <Play className="w-3.5 h-3.5 text-[#8B6514]" />
+                <span>អូសស្វ័យប្រវត្តិ · Auto-Scroll</span>
+              </>
+            )}
+          </button>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
-            {/* Left Column: Formal Khmer Luxury Gold Typography */}
-            <div className="lg:col-span-7 flex flex-col justify-center text-center lg:text-left py-4">
-              <div className="flex justify-center lg:justify-start mb-4">
-                <KhmerRoyalCrest className="w-24 h-24" />
-              </div>
-
-              <p className="font-khmer-title text-xl sm:text-2xl text-[#8B6514]">
-                {settings.invitationTitleKm || 'សិរីមង្គលអាពាហ៍ពិពាហ៍'}
-              </p>
-              <p className="font-en-display text-xs sm:text-sm uppercase tracking-[0.28em] text-[#7A5C1D] mt-1">
-                {settings.invitationTitleEn || 'The Wedding Celebration Of'}
-              </p>
-
-              <div className="my-6 space-y-3">
-                <h1
-                  className="font-khmer-title text-3xl sm:text-5xl text-[#2A2118] leading-relaxed"
-                  style={{ textWrap: 'balance' }}
-                >
-                  <span className="gold-gradient-text">{settings.groomNameKm}</span>
-                  <span className="mx-3 font-en-serif italic text-2xl sm:text-3xl text-[#B88928]">
-                    &amp;
-                  </span>
-                  <span className="gold-gradient-text">{settings.brideNameKm}</span>
-                </h1>
-                <p className="font-en-display text-lg sm:text-2xl tracking-[0.2em] text-[#5C4414] font-semibold">
-                  {settings.coupleNameEn}
-                </p>
-              </div>
-
-              <div className="py-4 border-y border-[#B88928]/25 my-4 space-y-1.5">
-                <p className="font-khmer-body text-base sm:text-lg font-semibold text-[#2A2118]">
-                  {settings.weddingDateDisplayKm} · {settings.weddingTimeDisplayKm}
-                </p>
-                <p className="font-en-serif italic text-base sm:text-lg text-[#6E5626]">
-                  {settings.weddingDateDisplayEn} at {settings.weddingTimeDisplayEn}
-                </p>
-              </div>
-
-              <div className="mt-6 flex flex-wrap items-center justify-center lg:justify-start gap-4">
-                <a
-                  href="#rsvp"
-                  className="px-6 py-3 rounded-lg bg-[#8B6514] hover:bg-[#73520F] text-[#FFFDF9] font-khmer-body font-medium text-sm sm:text-base transition-colors whitespace-nowrap shrink-0"
-                >
-                  បញ្ជាក់ការចូលរួម · Confirm RSVP
-                </a>
-                <a
-                  href="#wishes"
-                  className="px-6 py-3 rounded-lg bg-[#F5ECDA] hover:bg-[#EADBC0] text-[#5C4414] border border-[#B88928]/35 font-khmer-body font-medium text-sm sm:text-base transition-colors whitespace-nowrap shrink-0"
-                >
-                  ផ្ញើសារជូនពរ · Send Wedding Wish
-                </a>
-              </div>
-            </div>
-
-            {/* Right Column: Royal Khmer Portrait */}
-            <div className="lg:col-span-5 flex">
-              <div className="w-full rounded-xl overflow-hidden border-2 border-[#B88928]/40 shadow-lg bg-[#F4EBDC] p-2 flex flex-col">
-                <div className="relative flex-1 min-h-[380px] sm:min-h-[440px] rounded-lg overflow-hidden">
-                  <ResilientImage
-                    src={settings.heroPhotoUrl}
-                    alt={`${settings.groomNameKm} & ${settings.brideNameKm} — ${settings.coupleNameEn}`}
-                    className="w-full h-full lg:h-full object-cover object-top"
-                  />
-                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent p-4 text-center">
-                    <p className="font-khmer-title text-sm text-[#F7E7C4]">
-                      {settings.groomNameKm} &amp; {settings.brideNameKm}
-                    </p>
-                    <p className="font-en-display text-[11px] tracking-[0.2em] text-[#E6CFA0] mt-0.5">
-                      04 · 12 · 2026
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
+          <button
+            type="button"
+            onClick={handleToggleMusic}
+            title={isMusicPlaying ? 'ផ្អាកភ្លេង · Pause Music' : 'បើកភ្លេង · Play Music'}
+            className="glass-panel inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-xs font-khmer-body text-[#5C4414] hover:text-[#2A2118] shadow-md transition-all cursor-pointer"
+          >
+            {isMusicPlaying ? (
+              <>
+                <Pause className="w-3.5 h-3.5 text-[#8B6514]" />
+                <span>កំពុងចាក់ភ្លេង · Music ON</span>
+              </>
+            ) : (
+              <>
+                <Music className="w-3.5 h-3.5 text-[#8B6514]" />
+                <span>ចាក់ភ្លេង · Play Song</span>
+              </>
+            )}
+          </button>
         </div>
-      </section>
+      )}
 
-      {/* SECTION 2: PERSONALIZED GUEST GREETING */}
-      <section className="max-w-4xl mx-auto px-4 sm:px-6 pb-14">
-        <div className="rounded-xl bg-[#F6EFE2] border border-[#B88928]/35 p-6 sm:p-8 text-center">
-          <p className="font-en-display text-xs uppercase tracking-[0.25em] text-[#8B6514]">
-            សូមគោរពអញ្ជើញ · Personalized Guest Invitation
-          </p>
-
-          {invitationError ? (
-            <div className="mt-4 space-y-2">
-              <p className="font-khmer-body text-base text-[#9A3412] font-medium">
-                {invitationError}
-              </p>
-              <p className="text-xs text-[#6E5626]">
-                សូមពិនិត្យមើលតំណភ្ជាប់លិខិតអញ្ជើញរបស់លោកអ្នកម្តងទៀត ឬទាក់ទងម្ចាស់កម្មវិធី។
-              </p>
-            </div>
-          ) : guestInvitation ? (
-            <div className="mt-4 space-y-3">
-              <p className="font-khmer-body text-sm text-[#5C4414]">
-                យើងខ្ញុំមានកិត្តិយសសូមគោរពអញ្ជើញលោកអ្នកដោយក្តីគោរពរាប់អានដ៏ខ្ពង់ខ្ពស់បំផុត៖
-              </p>
-              <h2 className="font-khmer-title text-2xl sm:text-3xl text-[#2A2118]">
-                {guestInvitation.khmerName || guestInvitation.englishName}
-              </h2>
-              {guestInvitation.khmerName && guestInvitation.englishName && (
-                <p className="font-en-display text-sm sm:text-base tracking-[0.16em] text-[#6E5626] uppercase">
-                  {guestInvitation.englishName}
-                </p>
-              )}
-              <div className="pt-2 text-xs text-[#6E5626] font-khmer-body">
-                <span>លេខកូដភ្ញៀវ · Guest ID: {guestInvitation.guestId}</span>
-                <span className="mx-2" aria-hidden="true">·</span>
-                <span>
-                  ចំនួនកៅអីអញ្ជើញ · Reserved Seats: {guestInvitation.allowedAttendees}{' '}
-                  {guestInvitation.allowedAttendees > 1 ? 'នាក់ / Guests' : 'នាក់ / Guest'}
-                </span>
-                <span className="mx-2" aria-hidden="true">·</span>
-                <span>
-                  ស្ថានភាព RSVP: {guestInvitation.rsvpStatus}
-                </span>
-              </div>
-            </div>
-          ) : (
-            <div className="mt-4 space-y-2">
-              <h2 className="font-khmer-title text-xl sm:text-2xl text-[#2A2118]">
-                ឯកឧត្តម លោកជំទាវ អ្នកឧកញ៉ា ឧកញ៉ា លោក លោកស្រី អ្នកនាងកញ្ញា
-              </h2>
-              <p className="font-en-serif italic text-base sm:text-lg text-[#5C4414]">
-                Your Excellency, Lok Chumteav, Oknha, Ladies and Gentlemen
-              </p>
-              <p className="text-xs text-[#6E5626] pt-1">
-                ប្រសិនបើលោកអ្នកទទួលបាន QR Code ឬតំណភ្ជាប់ផ្ទាល់ខ្លួន សូមបើកតាមតំណភ្ជាប់នោះដើម្បីបញ្ជាក់ការចូលរួម (RSVP)។
-              </p>
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* SECTION 3: WEDDING COUNTDOWN */}
-      <section className="max-w-5xl mx-auto px-4 sm:px-6 pb-16">
-        <div className="text-center mb-8">
-          <p className="font-khmer-title text-xl sm:text-2xl text-[#8B6514]">
-            រាប់ថយក្រោយទៅកាន់ថ្ងៃមង្គលការ
-          </p>
-          <p className="font-en-display text-xs uppercase tracking-[0.24em] text-[#6E5626] mt-1">
-            Countdown to Friday, December 4, 2026 · 5:00 PM
-          </p>
-          <KhmerSectionDivider className="w-56 h-7 mx-auto mt-3" />
+      {/* SARSEREI-STYLE CENTERED CINEMATIC COLUMN (max-w-[36rem] / 576px) */}
+      <main
+        data-cine-col=""
+        className="relative z-10 mx-auto max-w-[36rem] min-h-screen bg-[#FAF6F0] shadow-[0_0_80px_rgba(42,33,24,0.16)] border-x border-[#B88928]/25 overflow-x-clip pb-20"
+      >
+        {/* Top Ornamental Header Ribbon inside the Column */}
+        <div className="sticky top-0 z-30 glass-panel border-b border-[#B88928]/20 px-4 py-2.5 flex items-center justify-between gap-2">
+          <a
+            href="#hero"
+            className="font-khmer-title text-xs sm:text-sm text-[#87522C] truncate"
+          >
+            {settings.groomNameKm} &amp; {settings.brideNameKm}
+          </a>
+          <nav className="flex items-center gap-3 text-[11px] sm:text-xs font-khmer-body text-[#6E5626] mr-20 sm:mr-24">
+            <a href="#invitation" className="hover:text-[#87522C] transition-colors">
+              {lang === 'km' ? 'លិខិតអញ្ជើញ' : 'Invite'}
+            </a>
+            <a href="#gallery" className="hover:text-[#87522C] transition-colors">
+              {lang === 'km' ? 'រូបភាព' : 'Gallery'}
+            </a>
+            <a href="#schedule" className="hover:text-[#87522C] transition-colors">
+              {lang === 'km' ? 'កម្មវិធី' : 'Schedule'}
+            </a>
+            <a href="#rsvp" className="hover:text-[#87522C] font-semibold transition-colors">
+              RSVP
+            </a>
+            <a href="#wishes" className="hover:text-[#87522C] transition-colors">
+              {lang === 'km' ? 'ជូនពរ' : 'Wishes'}
+            </a>
+          </nav>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-6">
-          {[
-            { value: countdown.days, labelKm: 'ថ្ងៃ', labelEn: 'Days' },
-            { value: countdown.hours, labelKm: 'ម៉ោង', labelEn: 'Hours' },
-            { value: countdown.minutes, labelKm: 'នាទី', labelEn: 'Minutes' },
-            { value: countdown.seconds, labelKm: 'វិនាទី', labelEn: 'Seconds' },
-          ].map((item) => (
-            <div
-              key={item.labelEn}
-              className="rounded-xl bg-[#FBF8F1] border border-[#B88928]/35 py-6 px-4 text-center shadow-xs"
-            >
-              <div className="font-en-display text-3xl sm:text-5xl font-semibold text-[#8B6514] tabular-nums">
-                {String(item.value).padStart(2, '0')}
-              </div>
-              <div className="mt-2 font-khmer-body text-sm font-medium text-[#2A2118]">
-                {item.labelKm}
-                <span className="mx-1.5 text-[#B88928]" aria-hidden="true">·</span>
-                <span className="font-en-display text-xs uppercase tracking-wider text-[#6E5626]">
-                  {item.labelEn}
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
+        {/* 1. CINEMATIC HERO COVER & PERSONALIZED SALUTATION */}
+        <section id="hero" className="relative px-4 pt-6 pb-8 text-center khmer-card-paper">
+          <div className="relative rounded-2xl border border-[#B88928]/35 bg-[#FAF6F0]/90 p-5 sm:p-7 shadow-card overflow-hidden">
+            <KhmerCornerOrnament className="pointer-events-none absolute top-2.5 left-2.5 w-12 h-12" />
+            <KhmerCornerOrnament className="pointer-events-none absolute top-2.5 right-2.5 w-12 h-12 scale-x-[-1]" />
+            <KhmerCornerOrnament className="pointer-events-none absolute bottom-2.5 left-2.5 w-12 h-12 scale-y-[-1]" />
+            <KhmerCornerOrnament className="pointer-events-none absolute bottom-2.5 right-2.5 w-12 h-12 scale-[-1]" />
 
-      {/* SECTION 4 & 5: WEDDING DATE, TIME, PARENTS & FORMAL INVITATION MESSAGE */}
-      <section id="invitation" className="max-w-4xl mx-auto px-4 sm:px-6 pb-16">
-        <div className="relative rounded-2xl bg-[#FBF8F1] border border-[#B88928]/40 p-6 sm:p-12 text-center khmer-card-paper">
-          <KhmerCornerOrnament className="pointer-events-none absolute top-3 left-3 w-12 h-12 sm:w-16 sm:h-16" />
-          <KhmerCornerOrnament className="pointer-events-none absolute top-3 right-3 w-12 h-12 sm:w-16 sm:h-16 scale-x-[-1]" />
-          <KhmerCornerOrnament className="pointer-events-none absolute bottom-3 left-3 w-12 h-12 sm:w-16 sm:h-16 scale-y-[-1]" />
-          <KhmerCornerOrnament className="pointer-events-none absolute bottom-3 right-3 w-12 h-12 sm:w-16 sm:h-16 scale-[-1]" />
+            <KhmerRoyalCrest className="w-20 h-20 mx-auto mb-2" />
 
-          <KhmerRoyalCrest className="w-20 h-20 mx-auto mb-4" />
-
-          <h2 className="font-khmer-title text-2xl sm:text-3xl text-[#8B6514]">
-            សិរីមង្គលអាពាហ៍ពិពាហ៍
-          </h2>
-          <p className="font-en-display text-xs sm:text-sm uppercase tracking-[0.25em] text-[#6E5626] mt-1">
-            Cordial Wedding Invitation
-          </p>
-
-          {/* Parents' Names (Rendered only when configured in Admin Settings; never invented) */}
-          {hasParentsConfigured && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 my-8 pt-6 border-t border-[#B88928]/25 text-sm">
-              <div className="space-y-1">
-                <p className="text-xs uppercase tracking-wider text-[#8B6514] font-medium">
-                  មាតាបិតាកូនកំលោះ · Groom&apos;s Parents
-                </p>
-                {settings.groomFatherNameKm && (
-                  <p className="font-khmer-body font-semibold text-[#2A2118]">
-                    {settings.groomFatherNameKm}
-                  </p>
-                )}
-                {settings.groomMotherNameKm && (
-                  <p className="font-khmer-body font-semibold text-[#2A2118]">
-                    {settings.groomMotherNameKm}
-                  </p>
-                )}
-                {(settings.groomFatherNameEn || settings.groomMotherNameEn) && (
-                  <p className="font-en-serif italic text-[#6E5626]">
-                    {[settings.groomFatherNameEn, settings.groomMotherNameEn]
-                      .filter(Boolean)
-                      .join(' & ')}
-                  </p>
-                )}
-              </div>
-              <div className="space-y-1">
-                <p className="text-xs uppercase tracking-wider text-[#8B6514] font-medium">
-                  មាតាបិតាកូនក្រមុំ · Bride&apos;s Parents
-                </p>
-                {settings.brideFatherNameKm && (
-                  <p className="font-khmer-body font-semibold text-[#2A2118]">
-                    {settings.brideFatherNameKm}
-                  </p>
-                )}
-                {settings.brideMotherNameKm && (
-                  <p className="font-khmer-body font-semibold text-[#2A2118]">
-                    {settings.brideMotherNameKm}
-                  </p>
-                )}
-                {(settings.brideFatherNameEn || settings.brideMotherNameEn) && (
-                  <p className="font-en-serif italic text-[#6E5626]">
-                    {[settings.brideFatherNameEn, settings.brideMotherNameEn]
-                      .filter(Boolean)
-                      .join(' & ')}
-                  </p>
-                )}
-              </div>
-            </div>
-          )}
-
-          <KhmerSectionDivider className="w-56 h-7 mx-auto my-6" />
-
-          {/* Formal Invitation Message in Khmer & English */}
-          <div className="max-w-2xl mx-auto space-y-5">
-            <p className="font-khmer-body text-base sm:text-lg text-[#2A2118] leading-loose">
-              {settings.invitationMessageKm}
+            <p className="font-khmer-title text-lg sm:text-xl text-[#87522C]">
+              {settings.invitationTitleKm || 'សិរីមង្គលអាពាហ៍ពិពាហ៍'}
             </p>
-            <p className="font-en-serif italic text-base sm:text-lg text-[#5C4414] leading-relaxed">
-              &ldquo;{settings.invitationMessageEn}&rdquo;
+            <p className="font-en-display text-[11px] uppercase tracking-[0.26em] text-[#7A5C1D] mt-0.5">
+              {settings.invitationTitleEn || 'The Wedding Celebration Of'}
             </p>
-          </div>
 
-          {/* Couple Names Lockup */}
-          <div className="my-8 py-6 border-y border-[#B88928]/30 grid grid-cols-1 sm:grid-cols-3 items-center gap-4">
-            <div>
-              <p className="text-xs text-[#7A5C1D] font-khmer-body mb-1">កូនប្រុសនាម · Groom</p>
-              <p className="font-khmer-title text-xl sm:text-2xl text-[#8B6514]">
-                {settings.groomNameKm}
-              </p>
-              <p className="font-en-display text-xs tracking-[0.18em] text-[#5C4414] mt-1">
-                {settings.groomNameEn}
+            {/* Couple Names */}
+            <div className="my-5 space-y-1.5">
+              <h1 className="font-khmer-title text-2xl sm:text-4xl text-[#2A2118] leading-relaxed">
+                <span className="gold-gradient-text">{settings.groomNameKm}</span>
+                <span className="mx-2.5 font-en-serif italic text-xl sm:text-2xl text-[#B88928]">
+                  &amp;
+                </span>
+                <span className="gold-gradient-text">{settings.brideNameKm}</span>
+              </h1>
+              <p className="font-en-display text-sm sm:text-base tracking-[0.22em] text-[#5C4414] font-semibold">
+                {settings.coupleNameEn}
               </p>
             </div>
 
-            <div className="flex flex-col items-center justify-center">
-              <Heart className="w-6 h-6 text-[#B88928] fill-[#B88928]/20" />
-              <span className="font-en-serif italic text-xs text-[#7A5C1D] mt-1">
-                ជាគូនឹង · United With
-              </span>
-            </div>
-
-            <div>
-              <p className="text-xs text-[#7A5C1D] font-khmer-body mb-1">កូនស្រីនាម · Bride</p>
-              <p className="font-khmer-title text-xl sm:text-2xl text-[#8B6514]">
-                {settings.brideNameKm}
-              </p>
-              <p className="font-en-display text-xs tracking-[0.18em] text-[#5C4414] mt-1">
-                {settings.brideNameEn}
-              </p>
-            </div>
-          </div>
-
-          {/* Date & Time Highlight */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-xl mx-auto text-center">
-            <div className="p-4 rounded-xl bg-[#F5ECDA]/70 border border-[#B88928]/25">
-              <Calendar className="w-5 h-5 text-[#8B6514] mx-auto mb-2" />
-              <p className="font-khmer-body font-semibold text-base text-[#2A2118]">
-                {settings.weddingDateDisplayKm}
-              </p>
-              <p className="font-en-display text-xs tracking-wider text-[#6E5626] mt-0.5 uppercase">
-                {settings.weddingDateDisplayEn}
-              </p>
-            </div>
-            <div className="p-4 rounded-xl bg-[#F5ECDA]/70 border border-[#B88928]/25">
-              <Clock className="w-5 h-5 text-[#8B6514] mx-auto mb-2" />
-              <p className="font-khmer-body font-semibold text-base text-[#2A2118]">
-                {settings.weddingTimeDisplayKm}
-              </p>
-              <p className="font-en-display text-xs tracking-wider text-[#6E5626] mt-0.5 uppercase">
-                {settings.weddingTimeDisplayEn}
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* SECTION 6: WEDDING SCHEDULE */}
-      <section id="schedule" className="max-w-4xl mx-auto px-4 sm:px-6 pb-16">
-        <div className="text-center mb-10">
-          <h2 className="font-khmer-title text-2xl sm:text-3xl text-[#8B6514]">
-            កម្មវិធីសិរីមង្គលអាពាហ៍ពិពាហ៍
-          </h2>
-          <p className="font-en-display text-xs sm:text-sm uppercase tracking-[0.24em] text-[#6E5626] mt-1">
-            Wedding Ceremony &amp; Reception Schedule
-          </p>
-          <KhmerSectionDivider className="w-56 h-7 mx-auto mt-3" />
-        </div>
-
-        <div className="rounded-2xl bg-[#FBF8F1] border border-[#B88928]/35 divide-y divide-[#B88928]/20">
-          {settings.schedule.map((item, idx) => (
-            <div
-              key={item.id || idx}
-              className="p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-            >
-              <div className="sm:w-48 shrink-0">
-                <p className="font-khmer-body font-semibold text-base text-[#8B6514]">
-                  {item.timeKm}
+            {/* Hero Couple Portrait Frame */}
+            <div className="relative mx-auto max-w-sm rounded-xl overflow-hidden border-2 border-[#B88928]/45 shadow-md aspect-[4/5] bg-[#EFE6D5]">
+              <ResilientImage
+                src={settings.heroPhotoUrl}
+                alt={`${settings.groomNameKm} & ${settings.brideNameKm} — ${settings.coupleNameEn}`}
+                className="w-full h-full object-cover object-top"
+              />
+              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent p-4 text-center">
+                <p className="font-khmer-title text-sm text-[#F7E7C4]">
+                  {settings.groomNameKm} &amp; {settings.brideNameKm}
                 </p>
-                <p className="font-en-display text-xs tracking-widest text-[#6E5626] uppercase tabular-nums">
-                  {item.timeEn}
+                <p className="font-en-display text-[11px] tracking-[0.24em] text-[#E6CFA0] mt-0.5">
+                  04 · 12 · 2026 · 5:00 PM
                 </p>
               </div>
-              <div className="flex-1 space-y-1">
-                <h3 className="font-khmer-body font-semibold text-base sm:text-lg text-[#2A2118]">
-                  {item.titleKm}
-                </h3>
-                <p className="font-en-serif italic text-base text-[#5C4414]">{item.titleEn}</p>
-                {(item.descriptionKm || item.descriptionEn) && (
-                  <p className="text-xs sm:text-sm text-[#6E5626] pt-1">
-                    {lang === 'km'
-                      ? item.descriptionKm || item.descriptionEn
-                      : item.descriptionEn || item.descriptionKm}
-                  </p>
-                )}
-              </div>
             </div>
-          ))}
-        </div>
-      </section>
 
-      {/* SECTION 7: VENUE AND GOOGLE MAPS */}
-      <section id="venue" className="max-w-4xl mx-auto px-4 sm:px-6 pb-16">
-        <div className="text-center mb-8">
-          <h2 className="font-khmer-title text-2xl sm:text-3xl text-[#8B6514]">
-            ទីតាំងប្រារព្ធពិធីមង្គលការ
-          </h2>
-          <p className="font-en-display text-xs sm:text-sm uppercase tracking-[0.24em] text-[#6E5626] mt-1">
-            Wedding Venue &amp; Google Maps Directions
-          </p>
-          <KhmerSectionDivider className="w-56 h-7 mx-auto mt-3" />
-        </div>
+            {/* Sarserei-Style Personalized Guest Salutation Box */}
+            <div className="mt-6 pt-5 border-t border-[#B88928]/25 flex flex-col items-center gap-1 text-center">
+              <p
+                className="font-khmer-title text-base sm:text-lg text-[#87522C]"
+                style={{ lineHeight: 1.8 }}
+              >
+                សូមគោរពអញ្ជើញ
+              </p>
+              <p className="font-en-serif italic text-sm text-[#6E5626]">You&rsquo;re Invited</p>
 
-        <div className="rounded-2xl bg-[#FBF8F1] border border-[#B88928]/35 p-6 sm:p-10 text-center">
-          <MapPin className="w-8 h-8 text-[#8B6514] mx-auto mb-3" />
-
-          {hasVenueConfigured ? (
-            <div className="space-y-4">
-              {settings.venueNameKm && (
-                <h3 className="font-khmer-title text-xl sm:text-2xl text-[#2A2118]">
-                  {settings.venueNameKm}
-                </h3>
-              )}
-              {settings.venueNameEn && (
-                <p className="font-en-display text-sm sm:text-base tracking-wider text-[#5C4414] uppercase font-semibold">
-                  {settings.venueNameEn}
-                </p>
-              )}
-              {(settings.venueAddressKm || settings.venueAddressEn) && (
-                <div className="max-w-xl mx-auto text-sm sm:text-base text-[#4A3B28] space-y-1">
-                  {settings.venueAddressKm && (
-                    <p className="font-khmer-body">{settings.venueAddressKm}</p>
+              {invitationError ? (
+                <p className="font-khmer-body text-sm text-[#9A3412] mt-1">{invitationError}</p>
+              ) : guestInvitation ? (
+                <div className="mt-1 space-y-1">
+                  <h2 className="font-khmer-title text-xl sm:text-2xl text-[#2A2118]">
+                    {guestInvitation.khmerName || guestInvitation.englishName}
+                  </h2>
+                  {guestInvitation.khmerName && guestInvitation.englishName && (
+                    <p className="font-en-display text-xs sm:text-sm uppercase tracking-[0.15em] text-[#5C4414]">
+                      {guestInvitation.englishName}
+                    </p>
                   )}
-                  {settings.venueAddressEn && (
-                    <p className="font-en-serif italic text-[#6E5626]">{settings.venueAddressEn}</p>
+                  <p className="text-xs text-[#6E5626] font-khmer-body pt-1">
+                    ចំនួនកៅអីអញ្ជើញ · Reserved Seats: {guestInvitation.allowedAttendees} នាក់
+                  </p>
+                </div>
+              ) : (
+                <div className="mt-1 space-y-1">
+                  <h2 className="font-khmer-title text-base sm:text-lg text-[#2A2118]">
+                    ឯកឧត្តម លោកជំទាវ អ្នកឧកញ៉ា ឧកញ៉ា លោក លោកស្រី អ្នកនាងកញ្ញា
+                  </h2>
+                  <p className="font-en-serif italic text-xs sm:text-sm text-[#5C4414]">
+                    Your Excellency, Lok Chumteav, Oknha, Ladies &amp; Gentlemen
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+
+        {/* 2. FORMAL KHMER & ENGLISH WEDDING INVITATION PLATE */}
+        <section id="invitation" className="px-4 py-6">
+          <div className="relative rounded-2xl bg-white/80 border border-[#B88928]/30 p-6 sm:p-8 text-center shadow-card">
+            <KhmerCornerOrnament className="pointer-events-none absolute top-2.5 left-2.5 w-11 h-11" />
+            <KhmerCornerOrnament className="pointer-events-none absolute top-2.5 right-2.5 w-11 h-11 scale-x-[-1]" />
+            <KhmerCornerOrnament className="pointer-events-none absolute bottom-2.5 left-2.5 w-11 h-11 scale-y-[-1]" />
+            <KhmerCornerOrnament className="pointer-events-none absolute bottom-2.5 right-2.5 w-11 h-11 scale-[-1]" />
+
+            <h2 className="font-khmer-title text-xl sm:text-2xl text-[#87522C]">
+              សិរីមង្គលអាពាហ៍ពិពាហ៍
+            </h2>
+            <p className="font-en-display text-xs uppercase tracking-[0.22em] text-[#6E5626] mt-0.5">
+              Cordial Wedding Invitation
+            </p>
+
+            {/* Parents' Names (Rendered only when configured in Admin Settings; never invented) */}
+            {hasParentsConfigured && (
+              <div className="grid grid-cols-2 gap-4 my-6 pt-5 border-t border-[#B88928]/20 text-xs sm:text-sm">
+                <div className="space-y-1">
+                  <p className="text-[11px] uppercase tracking-wider text-[#87522C] font-medium">
+                    មាតាបិតាកូនកំលោះ
+                  </p>
+                  {settings.groomFatherNameKm && (
+                    <p className="font-khmer-body font-semibold text-[#2A2118]">
+                      {settings.groomFatherNameKm}
+                    </p>
+                  )}
+                  {settings.groomMotherNameKm && (
+                    <p className="font-khmer-body font-semibold text-[#2A2118]">
+                      {settings.groomMotherNameKm}
+                    </p>
+                  )}
+                  {(settings.groomFatherNameEn || settings.groomMotherNameEn) && (
+                    <p className="font-en-serif italic text-xs text-[#6E5626]">
+                      {[settings.groomFatherNameEn, settings.groomMotherNameEn]
+                        .filter(Boolean)
+                        .join(' & ')}
+                    </p>
                   )}
                 </div>
-              )}
-
-              {settings.googleMapsEmbedUrl && (
-                <div className="mt-6 rounded-xl overflow-hidden border border-[#B88928]/30 h-72 sm:h-80">
-                  <iframe
-                    title="Wedding Venue Google Map"
-                    src={settings.googleMapsEmbedUrl}
-                    className="w-full h-full border-0"
-                    loading="lazy"
-                    referrerPolicy="no-referrer-when-downgrade"
-                  />
+                <div className="space-y-1">
+                  <p className="text-[11px] uppercase tracking-wider text-[#87522C] font-medium">
+                    មាតាបិតាកូនក្រមុំ
+                  </p>
+                  {settings.brideFatherNameKm && (
+                    <p className="font-khmer-body font-semibold text-[#2A2118]">
+                      {settings.brideFatherNameKm}
+                    </p>
+                  )}
+                  {settings.brideMotherNameKm && (
+                    <p className="font-khmer-body font-semibold text-[#2A2118]">
+                      {settings.brideMotherNameKm}
+                    </p>
+                  )}
+                  {(settings.brideFatherNameEn || settings.brideMotherNameEn) && (
+                    <p className="font-en-serif italic text-xs text-[#6E5626]">
+                      {[settings.brideFatherNameEn, settings.brideMotherNameEn]
+                        .filter(Boolean)
+                        .join(' & ')}
+                    </p>
+                  )}
                 </div>
-              )}
+              </div>
+            )}
 
-              {settings.googleMapsUrl && (
-                <div className="pt-4">
-                  <a
-                    href={settings.googleMapsUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 px-6 py-3 rounded-lg bg-[#8B6514] hover:bg-[#73520F] text-[#FFFDF9] font-khmer-body font-medium text-sm transition-colors"
+            <KhmerSectionDivider className="w-48 h-6 mx-auto my-4" />
+
+            {/* Formal Invitation Message */}
+            <div className="space-y-3 text-center">
+              <p className="font-khmer-body text-sm sm:text-base text-[#2A2118] leading-loose">
+                {settings.invitationMessageKm}
+              </p>
+              <p className="font-en-serif italic text-sm sm:text-base text-[#5C4414] leading-relaxed">
+                &ldquo;{settings.invitationMessageEn}&rdquo;
+              </p>
+            </div>
+
+            {/* Groom & Bride Lockup */}
+            <div className="my-6 py-5 border-y border-[#B88928]/25 grid grid-cols-1 sm:grid-cols-3 items-center gap-3">
+              <div>
+                <p className="text-xs text-[#7A5C1D] font-khmer-body mb-0.5">កូនប្រុសនាម · Groom</p>
+                <p className="font-khmer-title text-lg sm:text-xl text-[#87522C]">
+                  {settings.groomNameKm}
+                </p>
+                <p className="font-en-display text-[11px] tracking-[0.16em] text-[#5C4414] mt-0.5">
+                  {settings.groomNameEn}
+                </p>
+              </div>
+
+              <div className="flex flex-col items-center justify-center py-1">
+                <Heart className="w-5 h-5 text-[#B88928] fill-[#B88928]/25" />
+                <span className="font-en-serif italic text-[11px] text-[#7A5C1D] mt-0.5">
+                  ជាគូនឹង · United With
+                </span>
+              </div>
+
+              <div>
+                <p className="text-xs text-[#7A5C1D] font-khmer-body mb-0.5">កូនស្រីនាម · Bride</p>
+                <p className="font-khmer-title text-lg sm:text-xl text-[#87522C]">
+                  {settings.brideNameKm}
+                </p>
+                <p className="font-en-display text-[11px] tracking-[0.16em] text-[#5C4414] mt-0.5">
+                  {settings.brideNameEn}
+                </p>
+              </div>
+            </div>
+
+            {/* Wedding Date & Time Pills */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-center">
+              <div className="p-3.5 rounded-xl bg-[#FAF6F0] border border-[#B88928]/25">
+                <Calendar className="w-4 h-4 text-[#87522C] mx-auto mb-1.5" />
+                <p className="font-khmer-body font-semibold text-sm text-[#2A2118]">
+                  {settings.weddingDateDisplayKm}
+                </p>
+                <p className="font-en-display text-[11px] tracking-wider text-[#6E5626] mt-0.5 uppercase">
+                  {settings.weddingDateDisplayEn}
+                </p>
+              </div>
+              <div className="p-3.5 rounded-xl bg-[#FAF6F0] border border-[#B88928]/25">
+                <Clock className="w-4 h-4 text-[#87522C] mx-auto mb-1.5" />
+                <p className="font-khmer-body font-semibold text-sm text-[#2A2118]">
+                  {settings.weddingTimeDisplayKm}
+                </p>
+                <p className="font-en-display text-[11px] tracking-wider text-[#6E5626] mt-0.5 uppercase">
+                  {settings.weddingTimeDisplayEn}
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 3. SARSEREI-STYLE PHOTO MARQUEE & GALLERY SECTION (#gallery) */}
+        <section id="gallery" className="py-6">
+          <div className="px-4 text-center mb-4">
+            <h2 className="font-khmer-title text-xl sm:text-2xl text-[#87522C]">
+              កម្រងរូបភាពអនុស្សាវរីយ៍
+            </h2>
+            <p className="font-en-display text-xs uppercase tracking-[0.2em] text-[#6E5626] mt-0.5">
+              Pre-Wedding Portrait Gallery
+            </p>
+          </div>
+
+          {/* Sarserei Continuous Auto-Scrolling Photo Marquee */}
+          <div className="photo-marquee relative overflow-clip py-2">
+            <div className="photo-marquee-track">
+              <ul className="flex">
+                {galleryList.map((photo, idx) => (
+                  <li
+                    key={`marquee-a-${photo.id || idx}`}
+                    className="mr-2.5 w-[62vw] max-w-[15.5rem] shrink-0"
                   >
-                    <MapPin className="w-4 h-4" />
-                    <span>បើកផែនទី Google Maps · Open in Google Maps</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsAutoScrolling(false);
+                        setLightboxIndex(idx);
+                      }}
+                      aria-label={`Open gallery photo ${idx + 1}`}
+                      className="block w-full overflow-clip rounded-xl aspect-[4/5] border border-[#B88928]/35 shadow-sm group cursor-pointer bg-[#EFE6D5]"
+                    >
+                      <ResilientImage
+                        src={photo.url}
+                        alt={photo.captionEn || photo.captionKm}
+                        className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500"
+                      />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <ul className="flex" aria-hidden="true">
+                {galleryList.map((photo, idx) => (
+                  <li
+                    key={`marquee-b-${photo.id || idx}`}
+                    className="mr-2.5 w-[62vw] max-w-[15.5rem] shrink-0"
+                  >
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      onClick={() => {
+                        setIsAutoScrolling(false);
+                        setLightboxIndex(idx);
+                      }}
+                      className="block w-full overflow-clip rounded-xl aspect-[4/5] border border-[#B88928]/35 shadow-sm group cursor-pointer bg-[#EFE6D5]"
+                    >
+                      <ResilientImage
+                        src={photo.url}
+                        alt=""
+                        className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500"
+                      />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+
+          {/* 2-Column Portrait Grid below Marquee so guests can also view all 6 photos at a glance */}
+          <div className="px-4 mt-4 grid grid-cols-2 gap-3">
+            {galleryList.map((photo, idx) => (
+              <button
+                key={`grid-${photo.id || idx}`}
+                type="button"
+                onClick={() => {
+                  setIsAutoScrolling(false);
+                  setLightboxIndex(idx);
+                }}
+                className="group relative overflow-hidden rounded-xl aspect-[4/5] border border-[#B88928]/30 bg-[#EFE6D5] shadow-xs cursor-pointer text-left"
+              >
+                <ResilientImage
+                  src={photo.url}
+                  alt={photo.captionEn || photo.captionKm}
+                  className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500"
+                />
+                <div className="
+                  absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent p-2.5
+                ">
+                  <p className="font-khmer-body text-[11px] text-[#FAF6F0] line-clamp-1">
+                    {photo.captionKm}
+                  </p>
                 </div>
-              )}
-            </div>
-          ) : (
-            <div className="max-w-xl mx-auto py-4 space-y-3">
-              <p className="font-khmer-body text-base text-[#4A3B28]">
-                ព័ត៌មានលម្អិតអំពីទីតាំងប្រារព្ធពិធី និងផែនទី Google Maps អាចកំណត់បាននៅក្នុងផ្នែកគ្រប់គ្រង (Admin Settings)។
-              </p>
-              <p className="font-en-serif italic text-sm text-[#6E5626]">
-                Venue name, address, and Google Maps link are ready to be configured in Admin Settings so no personal details are ever guessed or fabricated.
-              </p>
-              <div className="pt-2">
-                <Link
-                  to="/admin"
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#F5ECDA] hover:bg-[#EADBC0] text-[#5C4414] border border-[#B88928]/35 text-xs font-medium transition-colors"
-                >
-                  <span>កំណត់ទីតាំងក្នុង Admin Settings · Configure Venue</span>
-                </Link>
-              </div>
-            </div>
-          )}
-        </div>
-      </section>
+              </button>
+            ))}
+          </div>
 
-      {/* SECTION 8: COUPLE PHOTO GALLERY */}
-      <section id="gallery" className="max-w-6xl mx-auto px-4 sm:px-6 pb-16">
-        <div className="text-center mb-10">
-          <h2 className="font-khmer-title text-2xl sm:text-3xl text-[#8B6514]">
-            កម្រងរូបភាពអនុស្សាវរីយ៍
-          </h2>
-          <p className="font-en-display text-xs sm:text-sm uppercase tracking-[0.24em] text-[#6E5626] mt-1">
-            Couple Portrait Gallery · {settings.coupleNameEn}
-          </p>
-          <KhmerSectionDivider className="w-56 h-7 mx-auto mt-3" />
-
-          <div className="mt-4 flex justify-center">
-            <label className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#F5ECDA] hover:bg-[#EADBC0] text-[#5C4414] border border-[#B88928]/35 text-xs font-khmer-body font-medium transition-colors cursor-pointer">
-              <ImagePlus className="w-4 h-4 text-[#8B6514]" />
+          {/* 1-Click Multi-Photo Uploader Button */}
+          <div className="px-4 mt-4 flex justify-center no-print">
+            <label className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/85 hover:bg-white text-[#5C4414] border border-[#B88928]/35 text-xs font-khmer-body font-medium shadow-2xs transition-colors cursor-pointer">
+              <ImagePlus className="w-3.5 h-3.5 text-[#87522C]" />
               <span>
                 {uploadingPhotos
-                  ? 'កំពុងបញ្ចូលរូបភាព... / Uploading Photos...'
-                  : 'ប្តូរ ឬបញ្ចូលរូបភាពដើមទាំង ៦ សន្លឹក · Upload Your Couple Photos'}
+                  ? 'កំពុងបញ្ចូលរូបភាព... / Uploading...'
+                  : 'ប្តូរ ឬបញ្ចូលរូបភាពគូស្វាមីភរិយា · Upload Couple Photos'}
               </span>
               <input
                 type="file"
@@ -1000,349 +967,578 @@ export function WeddingInvitationPage() {
               />
             </label>
           </div>
-        </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {settings.galleryPhotos.map((photo, index) => (
+          {/* Sarserei-Style Full-Screen Lightbox Modal with Prev/Next Glass Buttons */}
+          {lightboxIndex !== null && galleryList[lightboxIndex] && (
             <div
-              key={photo.id || index}
-              onClick={() => setSelectedPhotoUrl(photo.url)}
-              className="group cursor-pointer rounded-xl bg-[#FBF8F1] border border-[#B88928]/35 p-3 shadow-xs hover:shadow-md transition-all"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Photo gallery"
+              onClick={() => setLightboxIndex(null)}
+              className="fixed inset-0 z-50 bg-[#1E1710]/90 backdrop-blur-sm flex items-center justify-center p-4"
             >
-              <div className="aspect-[3/4] rounded-lg overflow-hidden bg-[#F3E9D6]">
+              <button
+                type="button"
+                aria-label="Close gallery"
+                onClick={() => setLightboxIndex(null)}
+                className="glass-panel absolute right-4 top-4 z-10 flex size-11 items-center justify-center rounded-full text-[#2A2118] cursor-pointer"
+              >
+                <X className="size-5" />
+              </button>
+
+              <button
+                type="button"
+                aria-label="Previous photo"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setLightboxIndex(
+                    (lightboxIndex - 1 + galleryList.length) % galleryList.length
+                  );
+                }}
+                className="glass-panel absolute left-4 top-1/2 -translate-y-1/2 z-10 flex size-11 items-center justify-center rounded-full text-[#2A2118] cursor-pointer"
+              >
+                <ChevronLeft className="size-5" />
+              </button>
+
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="relative max-w-lg w-full flex flex-col items-center"
+              >
                 <ResilientImage
-                  src={photo.url}
-                  alt={photo.captionEn || photo.captionKm}
-                  className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-300"
+                  src={galleryList[lightboxIndex].url}
+                  alt={galleryList[lightboxIndex].captionEn || 'Wedding portrait'}
+                  className="max-h-[80vh] w-auto rounded-xl border border-[#B88928]/50 shadow-2xl object-contain"
                 />
+                <div className="mt-3 text-center px-4">
+                  <p className="font-khmer-body text-xs sm:text-sm text-[#FAF6F0]">
+                    {galleryList[lightboxIndex].captionKm}
+                  </p>
+                  <p className="font-en-serif italic text-xs text-[#E6CFA0] mt-0.5">
+                    {lightboxIndex + 1} / {galleryList.length}
+                  </p>
+                </div>
               </div>
-              <div className="pt-3 px-1 text-center">
-                <p className="font-khmer-body text-xs sm:text-sm font-medium text-[#2A2118] line-clamp-1">
-                  {photo.captionKm}
-                </p>
-                <p className="font-en-serif italic text-xs text-[#6E5626] line-clamp-1 mt-0.5">
-                  {photo.captionEn}
-                </p>
-              </div>
-            </div>
-          ))}
-        </div>
 
-        {/* Lightbox Modal */}
-        {selectedPhotoUrl && (
-          <div
-            onClick={() => setSelectedPhotoUrl(null)}
-            className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4"
-          >
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="relative max-w-3xl w-full rounded-xl overflow-hidden bg-[#FBF8F1] p-3 border border-[#B88928]"
-            >
-              <ResilientImage
-                src={selectedPhotoUrl}
-                alt="Couple Portrait"
-                className="w-full max-h-[80vh] object-contain rounded-lg"
-              />
-              <div className="mt-3 flex items-center justify-between px-2">
-                <span className="font-khmer-title text-xs text-[#8B6514]">
-                  {settings.groomNameKm} &amp; {settings.brideNameKm}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setSelectedPhotoUrl(null)}
-                  className="px-3 py-1 rounded bg-[#8B6514] text-white text-xs cursor-pointer"
-                >
-                  បិទ · Close
-                </button>
-              </div>
+              <button
+                type="button"
+                aria-label="Next photo"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setLightboxIndex((lightboxIndex + 1) % galleryList.length);
+                }}
+                className="glass-panel absolute right-4 top-1/2 -translate-y-1/2 z-10 flex size-11 items-center justify-center rounded-full text-[#2A2118] cursor-pointer"
+              >
+                <ChevronRight className="size-5" />
+              </button>
+            </div>
+          )}
+        </section>
+
+        {/* 4. WEDDING CEREMONY SCHEDULE TIMELINE (#schedule) */}
+        <section id="schedule" className="px-4 py-6">
+          <div className="rounded-2xl bg-white/80 border border-[#B88928]/30 p-6 sm:p-7 shadow-card">
+            <div className="text-center mb-6">
+              <h2 className="font-khmer-title text-xl sm:text-2xl text-[#87522C]">
+                កម្មវិធីសិរីមង្គលអាពាហ៍ពិពាហ៍
+              </h2>
+              <p className="font-en-display text-xs uppercase tracking-[0.2em] text-[#6E5626] mt-0.5">
+                Wedding Ceremony &amp; Reception Schedule
+              </p>
+              <KhmerSectionDivider className="w-44 h-6 mx-auto mt-2" />
+            </div>
+
+            <div className="relative pl-5 border-l-2 border-[#B88928]/35 space-y-6">
+              {settings.schedule.map((item, idx) => (
+                <div key={item.id || idx} className="relative">
+                  <span className="
+                    absolute -left-[27px] top-1.5 w-3.5 h-3.5 rounded-full bg-foil border-2 border-[#FAF6F0] shadow-xs
+                  " />
+                  <p className="font-khmer-body font-bold text-sm text-[#87522C]">
+                    {item.timeKm}{' '}
+                    <span className="font-en-display text-xs font-normal text-[#6E5626] uppercase">
+                      ({item.timeEn})
+                    </span>
+                  </p>
+                  <h3 className="font-khmer-body font-semibold text-base text-[#2A2118] mt-0.5">
+                    {item.titleKm}
+                  </h3>
+                  <p className="font-en-serif italic text-sm text-[#5C4414]">{item.titleEn}</p>
+                  {(item.descriptionKm || item.descriptionEn) && (
+                    <p className="text-xs text-[#6E5626] mt-1 leading-relaxed">
+                      {lang === 'km'
+                        ? item.descriptionKm || item.descriptionEn
+                        : item.descriptionEn || item.descriptionKm}
+                    </p>
+                  )}
+                </div>
+              ))}
             </div>
           </div>
-        )}
-      </section>
+        </section>
 
-      {/* SECTION 10: RSVP CONFIRMATION */}
-      <section id="rsvp" className="max-w-4xl mx-auto px-4 sm:px-6 pb-16">
-        <div className="rounded-2xl bg-[#FBF8F1] border border-[#B88928]/40 p-6 sm:p-10 khmer-card-paper">
-          <div className="text-center mb-8">
-            <UserCheck className="w-8 h-8 text-[#8B6514] mx-auto mb-2" />
-            <h2 className="font-khmer-title text-2xl sm:text-3xl text-[#8B6514]">
-              បញ្ជាក់ការចូលរួមកម្មវិធី (RSVP)
+        {/* 5. VENUE & GOOGLE MAPS DIRECTIONS (#venue) */}
+        <section id="venue" className="px-4 py-6">
+          <div className="rounded-2xl bg-white/80 border border-[#B88928]/30 p-6 sm:p-7 text-center shadow-card">
+            <MapPin className="w-7 h-7 text-[#87522C] mx-auto mb-2" />
+            <h2 className="font-khmer-title text-xl sm:text-2xl text-[#87522C]">
+              ទីតាំងប្រារព្ធពិធីមង្គលការ
             </h2>
-            <p className="font-en-display text-xs sm:text-sm uppercase tracking-[0.22em] text-[#6E5626] mt-1">
-              Confirm Your Attendance
+            <p className="font-en-display text-xs uppercase tracking-[0.2em] text-[#6E5626] mt-0.5">
+              Venue &amp; Google Maps
             </p>
-            <KhmerSectionDivider className="w-56 h-7 mx-auto mt-3" />
+            <KhmerSectionDivider className="w-44 h-6 mx-auto my-3" />
+
+            {hasVenueConfigured ? (
+              <div className="space-y-3">
+                {settings.venueNameKm && (
+                  <h3 className="font-khmer-title text-lg text-[#2A2118]">
+                    {settings.venueNameKm}
+                  </h3>
+                )}
+                {settings.venueNameEn && (
+                  <p className="font-en-display text-xs sm:text-sm tracking-wider text-[#5C4414] uppercase font-semibold">
+                    {settings.venueNameEn}
+                  </p>
+                )}
+                {(settings.venueAddressKm || settings.venueAddressEn) && (
+                  <div className="text-xs sm:text-sm text-[#4A3B28] space-y-1">
+                    {settings.venueAddressKm && (
+                      <p className="font-khmer-body">{settings.venueAddressKm}</p>
+                    )}
+                    {settings.venueAddressEn && (
+                      <p className="font-en-serif italic text-[#6E5626]">{settings.venueAddressEn}</p>
+                    )}
+                  </div>
+                )}
+
+                {settings.googleMapsEmbedUrl && (
+                  <div className="mt-4 rounded-xl overflow-hidden border border-[#B88928]/30 h-60">
+                    <iframe
+                      title="Wedding Venue Google Map"
+                      src={settings.googleMapsEmbedUrl}
+                      className="w-full h-full border-0"
+                      loading="lazy"
+                      referrerPolicy="no-referrer-when-downgrade"
+                    />
+                  </div>
+                )}
+
+                {settings.googleMapsUrl && (
+                  <div className="pt-2">
+                    <a
+                      href={settings.googleMapsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center justify-center gap-2 h-11 px-6 rounded-lg bg-foil text-white font-khmer-body font-medium text-sm shadow-foil hover:brightness-105 transition-all"
+                    >
+                      <MapPin className="w-4 h-4" />
+                      <span>មើលផែនទី · Open in Google Maps</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="py-2 space-y-2.5">
+                <p className="font-khmer-body text-sm text-[#4A3B28]">
+                  ព័ត៌មានលម្អិតអំពីទីតាំងប្រារព្ធពិធី និងផែនទី Google Maps អាចកំណត់បាននៅក្នុងផ្នែកគ្រប់គ្រង (Admin Settings)។
+                </p>
+                <p className="font-en-serif italic text-xs text-[#6E5626]">
+                  Venue name, address, and Google Maps link can be customized anytime in Admin Settings.
+                </p>
+                <div className="pt-1">
+                  <Link
+                    to="/admin"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#FAF6F0] hover:bg-[#EFE6D5] text-[#5C4414] border border-[#B88928]/35 text-xs font-medium transition-colors"
+                  >
+                    <span>កំណត់ទីតាំងក្នុង Admin Settings · Configure Venue</span>
+                  </Link>
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* 6. SARSEREI-STYLE COUNTDOWN BAR & ADD TO CALENDAR */}
+        <section aria-label="Event countdown" className="px-4 py-6">
+          <div className="rounded-2xl bg-white/80 border border-[#B88928]/30 p-6 text-center shadow-card">
+            <p className="font-khmer-title text-base sm:text-lg text-[#87522C] mb-1">
+              រាប់ថយក្រោយទៅកាន់ថ្ងៃមង្គលការ
+            </p>
+            <p className="font-en-display text-[11px] uppercase tracking-[0.2em] text-[#6E5626] mb-5">
+              Friday, December 4, 2026 · 5:00 PM
+            </p>
+
+            {/* Sarserei 4-Column Divided Tabular Countdown */}
+            <div className="grid grid-cols-4 divide-x divide-[#2A2118]/10 py-2">
+              {[
+                { value: countdown.days, km: 'ថ្ងៃ', en: 'Days' },
+                { value: countdown.hours, km: 'ម៉ោង', en: 'Hours' },
+                { value: countdown.minutes, km: 'នាទី', en: 'Min' },
+                { value: countdown.seconds, km: 'វិនាទី', en: 'Sec' },
+              ].map((unit) => (
+                <div key={unit.en} className="flex flex-col items-center gap-1 px-2">
+                  <span className="font-en-serif text-3xl sm:text-4xl font-light tabular-nums tracking-tight text-[#87522C]">
+                    {String(unit.value).padStart(2, '0')}
+                  </span>
+                  <span className="font-khmer-body text-xs text-[#6E5626]">
+                    {lang === 'km' ? unit.km : unit.en}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            {/* Add to Calendar Button */}
+            <div className="mt-5 flex justify-center">
+              <a
+                href={calendarUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-2 h-11 px-6 rounded-lg bg-foil text-white font-khmer-body font-medium text-sm shadow-foil hover:brightness-105 transition-all"
+              >
+                <Calendar className="size-4" />
+                <span>
+                  {lang === 'km'
+                    ? 'កត់ទុកក្នុងប្រតិទិន · Add to Calendar'
+                    : 'Add to Google Calendar'}
+                </span>
+              </a>
+            </div>
+          </div>
+        </section>
+
+        {/* 7. SARSEREI-STYLE RSVP SECTION (#rsvp) */}
+        <section id="rsvp" className="px-4 py-6">
+          <div className="text-center mb-4">
+            <h2 className="font-khmer-title text-xl sm:text-2xl text-[#87522C]">
+              ការឆ្លើយតប · RSVP
+            </h2>
+            <p className="font-khmer-body text-xs sm:text-sm text-[#6E5626] mt-0.5">
+              សូមមេត្តាឆ្លើយតបអំពីការចូលរួមរបស់អ្នក · Kindly let us know if you can make it
+            </p>
           </div>
 
           {guestInvitation ? (
-            <form onSubmit={handleSubmitRsvp} className="max-w-xl mx-auto space-y-6">
-              <div className="p-4 rounded-xl bg-[#F5ECDA]/80 border border-[#B88928]/30 text-center">
-                <p className="text-xs text-[#6E5626] font-khmer-body">
-                  លិខិតអញ្ជើញផ្ទាល់ខ្លួនសម្រាប់ · Personal Invitation For
-                </p>
+            <div className="rounded-xl bg-white/90 ring-1 ring-[#2A2118]/[0.08] shadow-card p-6 space-y-5">
+              {/* Sarserei Guest Invited Header */}
+              <div className="text-center pb-4 border-b border-[#B88928]/20">
+                <p className="font-khmer-title text-sm text-[#87522C]">សូមគោរពអញ្ជើញ</p>
+                <p className="font-en-serif text-xs text-[#6E5626]">You&rsquo;re Invited</p>
                 <p className="font-khmer-title text-lg sm:text-xl text-[#2A2118] mt-1">
                   {guestInvitation.khmerName || guestInvitation.englishName}
                 </p>
-                <p className="text-xs text-[#6E5626] mt-1">
+                <p className="text-xs text-[#6E5626] mt-0.5">
                   ចំនួនអ្នកចូលរួមអតិបរមា · Allowed Attendees: 1 – {guestInvitation.allowedAttendees}{' '}
                   នាក់
                 </p>
               </div>
 
-              {/* Attendance Choice */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() => setRsvpStatusChoice('Confirmed')}
-                  className={`flex items-center justify-center gap-2.5 p-4 rounded-xl border text-sm font-khmer-body font-medium transition-all cursor-pointer ${
-                    rsvpStatusChoice === 'Confirmed'
-                      ? 'bg-[#8B6514] text-[#FFFDF9] border-[#8B6514] shadow-sm'
-                      : 'bg-[#FBF8F1] text-[#2A2118] border-[#B88928]/35 hover:bg-[#F5ECDA]'
-                  }`}
-                >
-                  <CheckCircle2 className="w-4 h-4 shrink-0" />
-                  <span>រីករាយនឹងចូលរួម · Will Attend</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setRsvpStatusChoice('Declined')}
-                  className={`flex items-center justify-center gap-2.5 p-4 rounded-xl border text-sm font-khmer-body font-medium transition-all cursor-pointer ${
-                    rsvpStatusChoice === 'Declined'
-                      ? 'bg-[#7A2E2E] text-[#FFFDF9] border-[#7A2E2E] shadow-sm'
-                      : 'bg-[#FBF8F1] text-[#2A2118] border-[#B88928]/35 hover:bg-[#F5ECDA]'
-                  }`}
-                >
-                  <XCircle className="w-4 h-4 shrink-0" />
-                  <span>មិនអាចចូលរួមបាន · Unable to Attend</span>
-                </button>
-              </div>
-
-              {/* Attendee Count Selector within guest's allowed limit */}
-              {rsvpStatusChoice === 'Confirmed' && (
-                <div>
-                  <label className="block text-sm font-khmer-body font-medium text-[#2A2118] mb-2">
-                    <Users className="w-4 h-4 inline mr-1.5 text-[#8B6514]" />
-                    ចំនួនអ្នកចូលរួម · Number of Attendees (អតិបរមា {guestInvitation.allowedAttendees}{' '}
-                    នាក់)
+              <form onSubmit={handleSubmitRsvp} className="space-y-5">
+                {/* Will you attend? */}
+                <div className="grid gap-1.5">
+                  <label className="flex flex-wrap items-baseline gap-x-2 text-sm font-medium text-[#2A2118]">
+                    <span className="font-khmer-body">តើអ្នកនឹងចូលរួមទេ? *</span>
+                    <span className="text-xs text-[#6E5626]">Will you attend? *</span>
                   </label>
-                  <select
-                    value={rsvpAttendees}
-                    onChange={(e) => setRsvpAttendees(Number(e.target.value))}
-                    className="w-full rounded-lg bg-white border border-[#B88928]/40 px-4 py-2.5 text-sm text-[#2A2118] focus:outline-none focus:ring-2 focus:ring-[#8B6514]"
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setRsvpStatusChoice('Confirmed')}
+                      className={`flex min-h-11 items-center justify-center gap-2 rounded-lg border px-3 py-2.5 text-xs sm:text-sm font-khmer-body transition-all cursor-pointer ${
+                        rsvpStatusChoice === 'Confirmed'
+                          ? 'bg-foil text-white border-transparent shadow-foil font-semibold'
+                          : 'border-[#B88928]/35 bg-[#FAF6F0] text-[#2A2118] hover:bg-[#EFE6D5]'
+                      }`}
+                    >
+                      <CheckCircle2 className="size-4 shrink-0" />
+                      <span>ចូលរួម · Yes</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRsvpStatusChoice('Declined')}
+                      className={`flex min-h-11 items-center justify-center gap-2 rounded-lg border px-3 py-2.5 text-xs sm:text-sm font-khmer-body transition-all cursor-pointer ${
+                        rsvpStatusChoice === 'Declined'
+                          ? 'bg-[#7A2E2E] text-white border-transparent shadow-sm font-semibold'
+                          : 'border-[#B88928]/35 bg-[#FAF6F0] text-[#2A2118] hover:bg-[#EFE6D5]'
+                      }`}
+                    >
+                      <XCircle className="size-4 shrink-0" />
+                      <span>មិនបាន · No</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Attendee count within guest's allowed limit */}
+                {rsvpStatusChoice === 'Confirmed' && (
+                  <div className="grid gap-1.5">
+                    <label className="flex flex-wrap items-baseline gap-x-2 text-sm font-medium text-[#2A2118]">
+                      <Users className="size-4 inline text-[#87522C]" />
+                      <span className="font-khmer-body">ចំនួនអ្នកចូលរួម</span>
+                      <span className="text-xs text-[#6E5626]">
+                        Attendees (Max {guestInvitation.allowedAttendees})
+                      </span>
+                    </label>
+                    <select
+                      value={rsvpAttendees}
+                      onChange={(e) => setRsvpAttendees(Number(e.target.value))}
+                      onFocus={() => setIsAutoScrolling(false)}
+                      className="min-h-11 w-full rounded-lg border border-[#B88928]/35 bg-[#FAF6F0] px-3 py-2 text-sm text-[#2A2118] outline-none focus:ring-2 focus:ring-[#87522C]"
+                    >
+                      {Array.from(
+                        { length: Math.max(1, guestInvitation.allowedAttendees) },
+                        (_, i) => i + 1
+                      ).map((num) => (
+                        <option key={num} value={num}>
+                          {num} {num === 1 ? 'នាក់ (1 Person)' : `នាក់ (${num} People)`}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                {/* Optional Message with 0 / 500 counter */}
+                <div className="grid gap-1.5">
+                  <label className="flex flex-wrap items-baseline gap-x-2 text-sm font-medium text-[#2A2118]">
+                    <span className="font-khmer-body">សារ</span>
+                    <span className="text-xs text-[#6E5626]">Message (optional)</span>
+                  </label>
+                  <textarea
+                    rows={3}
+                    maxLength={500}
+                    value={rsvpMessage}
+                    onFocus={() => setIsAutoScrolling(false)}
+                    onChange={(e) => setRsvpMessage(e.target.value)}
+                    placeholder="សរសេរសារខ្លីៗ..."
+                    className="min-h-[88px] w-full rounded-lg border border-[#B88928]/35 bg-[#FAF6F0] px-3 py-2 text-sm font-khmer-body text-[#2A2118] outline-none focus:ring-2 focus:ring-[#87522C]"
+                  />
+                  <p className="text-xs text-[#6E5626] text-right tabular-nums">
+                    {rsvpMessage.length} / 500
+                  </p>
+                </div>
+
+                {rsvpFeedback && (
+                  <div
+                    className={`p-3 rounded-lg text-xs font-khmer-body ${
+                      rsvpFeedback.type === 'success'
+                        ? 'bg-[#ECFDF3] text-[#166534] border border-[#BBF7D0]'
+                        : 'bg-[#FEF2F2] text-[#991B1B] border border-[#FECACA]'
+                    }`}
                   >
-                    {Array.from(
-                      { length: Math.max(1, guestInvitation.allowedAttendees) },
-                      (_, i) => i + 1
-                    ).map((num) => (
-                      <option key={num} value={num}>
-                        {num} {num === 1 ? 'នាក់ (1 Person)' : `នាក់ (${num} People)`}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
+                    {rsvpFeedback.text}
+                  </div>
+                )}
 
-              {/* Optional RSVP Note */}
-              <div>
-                <label className="block text-sm font-khmer-body font-medium text-[#2A2118] mb-2">
-                  សារបន្ថែមជូនម្ចាស់កម្មវិធី · Message / Dietary Note (Optional)
-                </label>
-                <textarea
-                  rows={3}
-                  value={rsvpMessage}
-                  onChange={(e) => setRsvpMessage(e.target.value)}
-                  placeholder="បញ្ជាក់ព័ត៌មានបន្ថែម ឬពាក្យជូនពរ..."
-                  className="w-full rounded-lg bg-white border border-[#B88928]/40 px-4 py-2.5 text-sm text-[#2A2118] focus:outline-none focus:ring-2 focus:ring-[#8B6514]"
-                />
-              </div>
-
-              {rsvpFeedback && (
-                <div
-                  className={`p-3.5 rounded-lg text-xs sm:text-sm font-khmer-body ${
-                    rsvpFeedback.type === 'success'
-                      ? 'bg-[#ECFDF3] text-[#166534] border border-[#BBF7D0]'
-                      : 'bg-[#FEF2F2] text-[#991B1B] border border-[#FECACA]'
-                  }`}
+                <button
+                  type="submit"
+                  disabled={rsvpSubmitting}
+                  className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-foil px-6 text-sm sm:text-base font-khmer-body font-medium text-white shadow-foil hover:brightness-105 transition-all cursor-pointer disabled:opacity-50"
                 >
-                  {rsvpFeedback.text}
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={rsvpSubmitting}
-                className="w-full flex items-center justify-center gap-2 py-3.5 px-6 rounded-lg bg-[#8B6514] hover:bg-[#73520F] text-[#FFFDF9] font-khmer-body font-medium text-sm sm:text-base transition-colors cursor-pointer disabled:opacity-60"
-              >
-                <Send className="w-4 h-4" />
-                <span>
-                  {rsvpSubmitting
-                    ? 'កំពុងរក្សាទុក... / Saving RSVP...'
-                    : guestInvitation.existingRsvp
-                    ? 'ធ្វើបច្ចុប្បន្នភាពការឆ្លើយតប · Update RSVP'
-                    : 'បញ្ជូនការឆ្លើយតប · Submit RSVP'}
-                </span>
-              </button>
-            </form>
+                  <Send className="size-4" />
+                  <span>
+                    {rsvpSubmitting
+                      ? 'កំពុងរក្សាទុក... / Sending...'
+                      : guestInvitation.existingRsvp
+                      ? 'ធ្វើបច្ចុប្បន្នភាពការឆ្លើយតប · Update RSVP'
+                      : 'ផ្ញើការឆ្លើយតប · Send RSVP'}
+                  </span>
+                </button>
+              </form>
+            </div>
           ) : (
-            <div className="max-w-xl mx-auto text-center space-y-4 py-4">
-              <p className="font-khmer-body text-sm sm:text-base text-[#4A3B28] leading-relaxed">
-                ដើម្បីការពារឯកជនភាពរបស់ភ្ញៀវកិត្តិយសម្នាក់ៗ ការបញ្ជាក់ចូលរួម (RSVP) អាចធ្វើឡើងតាមរយៈតំណភ្ជាប់លិខិតអញ្ជើញផ្ទាល់ខ្លួន ឬការស្កេន QR Code របស់ភ្ញៀវម្នាក់ៗប៉ុណ្ណោះ។
+            /* Exact Sarserei Personal-Link Notice Card when opened without a personal guest slug */
+            <div className="rounded-xl bg-white/90 ring-1 ring-[#2A2118]/[0.08] shadow-card p-6 text-center space-y-2.5">
+              <p className="font-khmer-title text-base text-[#87522C]">
+                សូមឆ្លើយតបតាមតំណផ្ទាល់ខ្លួនរបស់អ្នក
               </p>
-              <p className="font-en-serif italic text-sm text-[#6E5626]">
-                For guest privacy and security, RSVP confirmation is unlocked exclusively when opening your personal invitation link (e.g., <code className="font-mono text-xs">/invitation/your-name</code>) or scanning your personal QR code.
+              <p className="font-en-display text-xs uppercase tracking-wider text-[#5C4414]">
+                Reply from your personal link
               </p>
-              <p className="text-xs text-[#7A5C1D]">
-                ភ្ញៀវកិត្តិយសទាំងអស់នៅតែអាចផ្ញើសារជូនពរនៅក្នុងផ្នែក «សៀវភៅជូនពរ» ខាងក្រោមបានដោយសេរី!
+              <p className="font-khmer-body text-xs sm:text-sm text-[#6E5626] leading-relaxed">
+                ការឆ្លើយតបអាចធ្វើបានតែតាមរយៈតំណអញ្ជើញផ្ទាល់ខ្លួនដែលម្ចាស់កម្មវិធីបានផ្ញើជូនអ្នកប៉ុណ្ណោះ។ សូមបើកតំណនោះដើម្បីបញ្ជាក់ការចូលរួមរបស់អ្នក។
               </p>
+              <p className="font-en-serif italic text-xs text-[#6E5626]">
+                RSVPs are only open on the personal invitation link your hosts sent you.
+              </p>
+              <div className="pt-2">
+                <Link
+                  to="/invitation/sok-dara"
+                  className="inline-flex items-center gap-1.5 text-xs font-khmer-body text-[#87522C] underline underline-offset-4 hover:text-[#5C4414]"
+                >
+                  <span>សាកល្បងបើកតំណភ្ញៀវគំរូ (ឧ. សុខ ដារ៉ា / Demo Guest Link)</span>
+                </Link>
+              </div>
             </div>
           )}
-        </div>
-      </section>
+        </section>
 
-      {/* SECTION 9: WEDDING WISHES / GUESTBOOK */}
-      <section id="wishes" className="max-w-5xl mx-auto px-4 sm:px-6 pb-20">
-        <div className="text-center mb-10">
-          <MessageSquareHeart className="w-8 h-8 text-[#8B6514] mx-auto mb-2" />
-          <h2 className="font-khmer-title text-2xl sm:text-3xl text-[#8B6514]">
-            សៀវភៅជូនពរគូស្វាមីភរិយាថ្មី
-          </h2>
-          <p className="font-en-display text-xs sm:text-sm uppercase tracking-[0.24em] text-[#6E5626] mt-1">
-            Wedding Wishes &amp; Guestbook
-          </p>
-          <KhmerSectionDivider className="w-56 h-7 mx-auto mt-3" />
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* Guest Wish Form */}
-          <div className="lg:col-span-5 rounded-2xl bg-[#FBF8F1] border border-[#B88928]/35 p-6 sm:p-8">
-            <h3 className="font-khmer-title text-lg text-[#8B6514] mb-1">
-              ផ្ញើពាក្យជូនពរ · Leave a Blessing
-            </h3>
-            <p className="text-xs text-[#6E5626] mb-5">
-              រាល់សារជូនពរទាំងអស់នឹងត្រូវបានរក្សាទុកក្នុង Google Sheets និងផ្ញើដំណឹងទៅកាន់កូនកំលោះកូនក្រមុំតាម Telegram ភ្លាមៗ។
+        {/* 8. SARSEREI-STYLE GUESTBOOK / WEDDING WISHES (#wishes) */}
+        <section id="wishes" className="py-6">
+          <div className="px-4 text-center mb-5">
+            <h2 className="font-khmer-title text-xl sm:text-2xl text-[#87522C]">
+              សារជូនពរ · Guestbook
+            </h2>
+            <p className="font-khmer-body text-xs sm:text-sm text-[#6E5626] mt-0.5">
+              ចែករំលែកក្ដីស្រឡាញ់ និងពាក្យជូនពរដល់គូស្វាមីភរិយាថ្មី · Share your love and best wishes
             </p>
-
-            <form onSubmit={handleSubmitWish} className="space-y-4">
-              <div>
-                <label className="block text-xs sm:text-sm font-khmer-body font-medium text-[#2A2118] mb-1.5">
-                  ឈ្មោះរបស់លោកអ្នក · Your Name *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={wishName}
-                  onChange={(e) => setWishName(e.target.value)}
-                  placeholder="ឧ. សុខ ដារ៉ា / Sok Dara"
-                  className="w-full rounded-lg bg-white border border-[#B88928]/40 px-4 py-2.5 text-sm text-[#2A2118] focus:outline-none focus:ring-2 focus:ring-[#8B6514]"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs sm:text-sm font-khmer-body font-medium text-[#2A2118] mb-1.5">
-                  ពាក្យជូនពរ · Wedding Wish Message *
-                </label>
-                <textarea
-                  rows={4}
-                  required
-                  value={wishMessage}
-                  onChange={(e) => setWishMessage(e.target.value)}
-                  placeholder="សូមជូនពរឱ្យគូស្វាមីភរិយាមានសុភមង្គល..."
-                  className="w-full rounded-lg bg-white border border-[#B88928]/40 px-4 py-2.5 text-sm text-[#2A2118] focus:outline-none focus:ring-2 focus:ring-[#8B6514]"
-                />
-              </div>
-
-              {wishFeedback && (
-                <div
-                  className={`p-3 rounded-lg text-xs font-khmer-body ${
-                    wishFeedback.type === 'success'
-                      ? 'bg-[#ECFDF3] text-[#166534] border border-[#BBF7D0]'
-                      : 'bg-[#FEF2F2] text-[#991B1B] border border-[#FECACA]'
-                  }`}
-                >
-                  {wishFeedback.text}
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={wishSubmitting}
-                className="w-full flex items-center justify-center gap-2 py-3 px-5 rounded-lg bg-[#8B6514] hover:bg-[#73520F] text-[#FFFDF9] font-khmer-body font-medium text-sm transition-colors cursor-pointer disabled:opacity-60"
-              >
-                <Sparkles className="w-4 h-4" />
-                <span>
-                  {wishSubmitting ? 'កំពុងផ្ញើជូនពរ... / Sending...' : 'ផ្ញើពាក្យជូនពរ · Submit Wish'}
-                </span>
-              </button>
-            </form>
           </div>
 
-          {/* Approved Wishes Feed */}
-          <div className="lg:col-span-7 space-y-4">
-            {wishes.length === 0 ? (
-              <div className="rounded-2xl bg-[#F6EFE2]/70 border border-[#B88928]/25 p-10 text-center">
-                <p className="font-khmer-body text-base text-[#5C4414]">
-                  សូមធ្វើជាភ្ញៀវកិត្តិយសដំបូងគេដែលផ្ញើពាក្យជូនពរដល់គូស្វាមីភរិយាថ្មី!
-                </p>
-                <p className="font-en-serif italic text-sm text-[#6E5626] mt-1">
-                  Be the first honored guest to leave a wedding blessing for {settings.coupleNameEn}.
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-4 max-h-[540px] overflow-y-auto pr-1">
-                {wishes.map((w) => (
+          {/* Sarserei Continuous Scrolling Wishes Marquee Ticker */}
+          {wishes.length > 0 && (
+            <div className="wishes-marquee relative overflow-clip border-y border-[#2A2118]/[0.08] bg-white/50 py-3.5 mb-6">
+              <div className="wishes-marquee-track">
+                {[0, 1].map((cloneIdx) => (
                   <div
-                    key={w.wishId}
-                    className="rounded-xl bg-[#FBF8F1] border border-[#B88928]/30 p-5 shadow-2xs"
+                    key={cloneIdx}
+                    aria-hidden={cloneIdx === 1}
+                    className="flex shrink-0 items-center"
                   >
-                    <div className="flex items-baseline justify-between gap-4 border-b border-[#B88928]/15 pb-2.5 mb-3">
-                      <h4 className="font-khmer-body font-semibold text-base text-[#8B6514]">
-                        {w.guestName}
-                      </h4>
-                      <span className="text-xs text-[#7A6B58] tabular-nums">
-                        {new Date(w.createdAt).toLocaleDateString('en-US', {
-                          month: 'short',
-                          day: 'numeric',
-                          year: 'numeric',
-                        })}
+                    {wishes.map((w) => (
+                      <span
+                        key={`${cloneIdx}-${w.wishId}`}
+                        className="inline-flex shrink-0 items-baseline gap-2.5 px-6 text-sm"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="font-en-serif text-2xl leading-none text-[#87522C]/45 select-none"
+                        >
+                          &ldquo;
+                        </span>
+                        <span className="font-khmer-body italic text-[#2A2118]/90 max-w-xs truncate">
+                          {w.message}
+                        </span>
+                        <span className="font-khmer-body text-xs text-[#87522C] font-semibold">
+                          — {w.guestName}
+                        </span>
                       </span>
-                    </div>
-                    <p className="font-khmer-body text-sm sm:text-base text-[#2A2118] leading-relaxed whitespace-pre-line">
-                      {w.message}
-                    </p>
+                    ))}
                   </div>
                 ))}
               </div>
-            )}
-          </div>
-        </div>
-      </section>
+            </div>
+          )}
 
-      {/* SECTION 11: FOOTER WITH COUPLE NAMES */}
-      <footer className="border-t border-[#B88928]/30 bg-[#F4EBDC] py-12 px-4 sm:px-6 text-center">
-        <div className="max-w-4xl mx-auto space-y-3">
-          <KhmerRoyalCrest className="w-20 h-20 mx-auto" />
-          <p className="font-khmer-title text-xl sm:text-2xl text-[#8B6514]">
+          {/* Wish Form Card */}
+          <div className="px-4">
+            <div className="rounded-xl bg-white/90 ring-1 ring-[#2A2118]/[0.08] shadow-card p-6">
+              <form onSubmit={handleSubmitWish} className="space-y-4">
+                <div className="grid gap-1.5">
+                  <label className="flex flex-wrap items-baseline gap-x-2 text-sm font-medium text-[#2A2118]">
+                    <span className="font-khmer-body">សរសេរឈ្មោះ *</span>
+                    <span className="text-xs text-[#6E5626]">Your name *</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={wishName}
+                    onFocus={() => setIsAutoScrolling(false)}
+                    onChange={(e) => setWishName(e.target.value)}
+                    placeholder="សរសេរឈ្មោះរបស់អ្នក..."
+                    className="min-h-11 w-full rounded-lg border border-[#B88928]/35 bg-[#FAF6F0] px-3 py-1.5 text-sm font-khmer-body text-[#2A2118] outline-none focus:ring-2 focus:ring-[#87522C]"
+                  />
+                </div>
+
+                <div className="grid gap-1.5">
+                  <label className="flex flex-wrap items-baseline gap-x-2 text-sm font-medium text-[#2A2118]">
+                    <span className="font-khmer-body">សរសេរសារជូនពរ *</span>
+                    <span className="text-xs text-[#6E5626]">Your wish message *</span>
+                  </label>
+                  <textarea
+                    rows={3}
+                    required
+                    maxLength={1000}
+                    value={wishMessage}
+                    onFocus={() => setIsAutoScrolling(false)}
+                    onChange={(e) => setWishMessage(e.target.value)}
+                    placeholder="សូមសរសេរសារជូនពររបស់អ្នក..."
+                    className="min-h-[88px] w-full rounded-lg border border-[#B88928]/35 bg-[#FAF6F0] px-3 py-2 text-sm font-khmer-body text-[#2A2118] outline-none focus:ring-2 focus:ring-[#87522C]"
+                  />
+                  <p className="text-xs text-[#6E5626] text-right tabular-nums">
+                    {wishMessage.length} / 1000
+                  </p>
+                </div>
+
+                {wishFeedback && (
+                  <div
+                    className={`p-3 rounded-lg text-xs font-khmer-body ${
+                      wishFeedback.type === 'success'
+                        ? 'bg-[#ECFDF3] text-[#166534] border border-[#BBF7D0]'
+                        : 'bg-[#FEF2F2] text-[#991B1B] border border-[#FECACA]'
+                    }`}
+                  >
+                    {wishFeedback.text}
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={wishSubmitting}
+                  className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-foil px-6 text-sm sm:text-base font-khmer-body font-medium text-white shadow-foil hover:brightness-105 transition-all cursor-pointer disabled:opacity-50"
+                >
+                  <Sparkles className="size-4" />
+                  <span>
+                    {wishSubmitting ? 'កំពុងផ្ញើសារ... / Sending...' : 'ផ្ញើសារ · Send Wish'}
+                  </span>
+                </button>
+              </form>
+            </div>
+
+            {/* Sarserei-Style Approved Wishes Avatar Cards */}
+            <div className="mt-5 space-y-2.5 max-h-[520px] overflow-y-auto pr-0.5">
+              {wishes.map((w) => (
+                <div
+                  key={w.wishId}
+                  className="rounded-xl bg-white/90 ring-1 ring-[#2A2118]/[0.08] px-3.5 py-3 shadow-2xs"
+                >
+                  <div className="flex items-start gap-2.5">
+                    <span
+                      aria-hidden="true"
+                      className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#87522C]/12 font-khmer-title text-xs text-[#87522C]"
+                    >
+                      {getInitialChar(w.guestName)}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="truncate text-sm font-medium text-[#2A2118] font-khmer-body">
+                          {w.guestName}
+                        </span>
+                        <span className="shrink-0 text-[11px] text-[#7A6B58] tabular-nums">
+                          {new Date(w.createdAt).toLocaleDateString('en-US', {
+                            month: 'short',
+                            day: 'numeric',
+                          })}
+                        </span>
+                      </div>
+                      <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed text-[#2A2118]/90 font-khmer-body">
+                        {w.message}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* 9. FOOTER WITH COUPLE NAMES */}
+        <footer className="mt-8 border-t border-[#B88928]/25 pt-8 pb-6 px-4 text-center">
+          <KhmerRoyalCrest className="w-16 h-16 mx-auto mb-2" />
+          <p className="font-khmer-title text-lg sm:text-xl text-[#87522C]">
             {settings.groomNameKm} &amp; {settings.brideNameKm}
           </p>
-          <p className="font-en-display text-sm sm:text-base tracking-[0.22em] text-[#5C4414] font-semibold">
+          <p className="font-en-display text-xs sm:text-sm tracking-[0.2em] text-[#5C4414] font-semibold mt-0.5">
             {settings.coupleNameEn}
           </p>
-          <p className="text-xs text-[#6E5626] font-khmer-body">
-            {settings.weddingDateDisplayKm} · {settings.weddingDateDisplayEn} ({settings.weddingTimeDisplayEn})
+          <p className="text-xs text-[#6E5626] font-khmer-body mt-1">
+            {settings.weddingDateDisplayKm} · {settings.weddingTimeDisplayKm}
           </p>
 
-          <div className="pt-6 flex flex-wrap items-center justify-center gap-4 text-xs text-[#6E5626]">
-            <Link to="/admin" className="hover:text-[#2A2118] underline underline-offset-4">
-              គ្រប់គ្រងកម្មវិធី · Admin Dashboard
-            </Link>
-            <span aria-hidden="true">·</span>
-            <Link to="/setup" className="hover:text-[#2A2118] underline underline-offset-4">
-              ការភ្ជាប់ Google Sheets &amp; Telegram Bot · Integration Setup
-              {integration && !integration.gasWebAppConnected ? ' (Setup Guide)' : ''}
+          <div className="mt-5 pt-4 border-t border-[#B88928]/15 flex flex-wrap items-center justify-center gap-3 text-xs text-[#6E5626] no-print">
+            <Link to="/admin" className="hover:text-[#2A2118] underline underline-offset-4 font-khmer-body">
+              បញ្ចូលឈ្មោះភ្ញៀវ · Admin
             </Link>
           </div>
-        </div>
-      </footer>
+        </footer>
+      </main>
     </div>
   );
 }

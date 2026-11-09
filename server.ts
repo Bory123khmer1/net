@@ -185,8 +185,8 @@ export function getDefaultSettings(): WeddingSettings {
     venueNameEn: '',
     venueAddressKm: '',
     venueAddressEn: '',
-    googleMapsUrl: '',
-    googleMapsEmbedUrl: '',
+    googleMapsUrl: 'https://maps.app.goo.gl/ofcQao6CbxrUWwQr8',
+    googleMapsEmbedUrl: 'https://maps.google.com/maps?q=11.742911,105.530752&hl=km&z=16&output=embed',
     invitationTitleKm: 'សិរីមង្គលអាពាហ៍ពិពាហ៍',
     invitationTitleEn: 'The Wedding Celebration Of',
     invitationMessageKm:
@@ -195,18 +195,18 @@ export function getDefaultSettings(): WeddingSettings {
       'With joyful hearts and highest respect, we cordially invite Your Excellency, Lok Chumteav, Oknha, Ladies and Gentlemen to honor us with your presence and blessings at our wedding celebration.',
     backgroundMusicUrl: 'https://www.youtube.com/watch?v=Trjrj_fQnIM&list=RDTrjrj_fQnIM&start_radio=1',
     backgroundMusicTitle: 'បទចម្រៀងអាពាហ៍ពិពាហ៍ — ខេង សីលា & សុឹង ផាណេត',
-    heroPhotoUrl: '/images/couple-1.jpg',
+    heroPhotoUrl: '/images/couple-6.jpg',
     galleryPhotos: [
       {
         id: 'gal-1',
-        url: '/images/couple-1.jpg',
+        url: '/images/couple-6.jpg',
         captionKm: 'ខេង សីលា និង សុឹង ផាណេត — សម្លៀកបំពាក់ប្រពៃណីខ្មែរនៅមុខប្រាសាទអង្គរវត្ត',
         captionEn: 'Kheng Sila & Sueng Phanet — Traditional Khmer Attire at Angkor Wat Sunrise',
         aspectRatio: '3:4',
       },
       {
         id: 'gal-2',
-        url: '/images/couple-2.jpg',
+        url: '/images/couple-1.jpg',
         captionKm: 'ពិធីកាន់พานផ្កាស្លា និងកម្រងផ្កាម្លិះប្រពៃណីខ្មែរ',
         captionEn: 'Traditional Khmer Pka Sla Phan & Jasmine Garland Portrait',
         aspectRatio: '3:4',
@@ -227,14 +227,14 @@ export function getDefaultSettings(): WeddingSettings {
       },
       {
         id: 'gal-5',
-        url: '/images/couple-5.jpg',
+        url: '/images/couple-2.jpg',
         captionKm: 'ស្នាមញញឹមនៃក្តីស្រឡាញ់ — អ្នកគ្រូបង្រៀន និងនាយទាហាន',
         captionEn: 'A Shared Devotion to Duty & Education',
         aspectRatio: '3:4',
       },
       {
         id: 'gal-6',
-        url: '/images/couple-6.jpg',
+        url: '/images/couple-5.jpg',
         captionKm: 'អនុស្សាវរីយ៍នៅសួនច្បាររាជធានីភ្នំពេញ — ថ្ងៃទី០៤ ខែធ្នូ ឆ្នាំ២០២៦',
         captionEn: 'Commemorative Portrait in Phnom Penh Park Plaza',
         aspectRatio: '3:4',
@@ -277,11 +277,14 @@ export function getDefaultSettings(): WeddingSettings {
   };
 }
 
+const DEFAULT_GAS_WEB_APP_URL =
+  'https://script.google.com/macros/s/AKfycbwtMCfrMhujY1JHFP6LQLnLfni69CGWoTuoleHzacBctFn7jCf7shv1eGdMao7D1C3B/exec';
+
 function loadRuntimeSecrets(): RuntimeSecrets {
   const defaults: RuntimeSecrets = {
-    gasWebAppUrl: process.env.GAS_WEB_APP_URL || '',
+    gasWebAppUrl: process.env.GAS_WEB_APP_URL || DEFAULT_GAS_WEB_APP_URL,
     gasApiSecret: process.env.GAS_API_SECRET || '',
-    gasConnected: Boolean(process.env.GAS_WEB_APP_URL),
+    gasConnected: true,
     gasLastVerifiedAt: null,
     gasLastError: null,
     telegramBotToken: process.env.TELEGRAM_BOT_TOKEN || '',
@@ -331,16 +334,27 @@ function loadDb(): DatabaseSchema {
       if (!loadedSettings.backgroundMusicUrl) {
         loadedSettings.backgroundMusicUrl = defaults.backgroundMusicUrl;
       }
+      if (!loadedSettings.googleMapsUrl) {
+        loadedSettings.googleMapsUrl = defaults.googleMapsUrl;
+      }
+      if (!loadedSettings.googleMapsEmbedUrl) {
+        loadedSettings.googleMapsEmbedUrl = defaults.googleMapsEmbedUrl;
+      }
       if (
         !loadedSettings.heroPhotoUrl ||
-        loadedSettings.heroPhotoUrl.startsWith('/src/assets/')
+        loadedSettings.heroPhotoUrl.startsWith('/src/assets/') ||
+        loadedSettings.heroPhotoUrl.startsWith('/uploads/') ||
+        loadedSettings.heroPhotoUrl === '/images/couple-1.jpg'
       ) {
         loadedSettings.heroPhotoUrl = defaults.heroPhotoUrl;
       }
       if (
         !Array.isArray(loadedSettings.galleryPhotos) ||
         loadedSettings.galleryPhotos.length < 6 ||
-        loadedSettings.galleryPhotos.some((p) => p.url?.startsWith('/src/assets/'))
+        loadedSettings.galleryPhotos.some(
+          (p) => p.url?.startsWith('/src/assets/') || p.url?.startsWith('/uploads/')
+        ) ||
+        loadedSettings.galleryPhotos[0]?.url === '/images/couple-1.jpg'
       ) {
         loadedSettings.galleryPhotos = defaults.galleryPhotos;
       }
@@ -738,6 +752,26 @@ app.get('/api/public/wedding', async (_req: Request, res: Response) => {
   if (secrets.gasWebAppUrl) {
     const gasRes = await callGoogleAppsScript('getPublicWeddingSettings');
     if (gasRes.ok && gasRes.data?.settings) {
+      const defaults = getDefaultSettings();
+      const gasHero = String(gasRes.data.settings.heroPhotoUrl || '');
+      const gasGallery = Array.isArray(gasRes.data.settings.galleryPhotos)
+        ? gasRes.data.settings.galleryPhotos
+        : [];
+      const useDefaultHero =
+        !gasHero ||
+        gasHero.startsWith('/uploads/') ||
+        gasHero.startsWith('/src/assets/') ||
+        gasHero === '/images/couple-1.jpg';
+      const useDefaultGallery =
+        gasGallery.length < 6 ||
+        gasGallery.some(
+          (p: any) =>
+            !p?.url ||
+            String(p.url).startsWith('/uploads/') ||
+            String(p.url).startsWith('/src/assets/')
+        ) ||
+        gasGallery[0]?.url === '/images/couple-1.jpg';
+
       db.WeddingSettings = {
         ...db.WeddingSettings,
         ...gasRes.data.settings,
@@ -747,6 +781,16 @@ app.get('/api/public/wedding', async (_req: Request, res: Response) => {
         backgroundMusicUrl:
           gasRes.data.settings.backgroundMusicUrl ||
           'https://www.youtube.com/watch?v=Trjrj_fQnIM&list=RDTrjrj_fQnIM&start_radio=1',
+        googleMapsUrl:
+          gasRes.data.settings.googleMapsUrl ||
+          db.WeddingSettings.googleMapsUrl ||
+          defaults.googleMapsUrl,
+        googleMapsEmbedUrl:
+          gasRes.data.settings.googleMapsEmbedUrl ||
+          db.WeddingSettings.googleMapsEmbedUrl ||
+          defaults.googleMapsEmbedUrl,
+        heroPhotoUrl: useDefaultHero ? defaults.heroPhotoUrl : gasHero,
+        galleryPhotos: useDefaultGallery ? defaults.galleryPhotos : gasGallery,
       };
       if (Array.isArray(gasRes.data.wishes)) {
         db.WeddingWishes = gasRes.data.wishes;
@@ -778,10 +822,16 @@ app.get('/api/public/invitation/:slugOrToken', async (req: Request, res: Respons
   const secrets = loadRuntimeSecrets();
 
   if (secrets.gasWebAppUrl) {
-    const gasRes = await callGoogleAppsScript('getPersonalizedInvitation', {
+    let gasRes = await callGoogleAppsScript('getPersonalizedInvitation', {
       slug: slugOrToken,
-      token: queryToken || slugOrToken,
+      token: queryToken,
     });
+    if ((!gasRes.ok || !gasRes.data?.invitation) && !queryToken) {
+      gasRes = await callGoogleAppsScript('getPersonalizedInvitation', {
+        slug: '',
+        token: slugOrToken,
+      });
+    }
     if (gasRes.ok && gasRes.data?.invitation) {
       res.json({
         ok: true,
@@ -1184,6 +1234,122 @@ app.post('/api/public/upload-couple-photos', async (req: Request, res: Response)
   } catch (err: any) {
     res.status(500).json({ ok: false, error: err?.message || 'Upload failed.' });
   }
+});
+
+// ============================================================================
+// SIMPLE GUEST MANAGEMENT ENDPOINTS (DIRECT GOOGLE SHEETS SYNC FOR /admin)
+// ============================================================================
+
+app.get('/api/guests', async (_req: Request, res: Response) => {
+  const db = loadDb();
+  const secrets = loadRuntimeSecrets();
+
+  if (secrets.gasWebAppUrl) {
+    const gasRes = await callGoogleAppsScript('getAdminDashboardStats');
+    if (gasRes.ok && gasRes.data) {
+      if (Array.isArray(gasRes.data.guests)) {
+        db.Guests = gasRes.data.guests;
+      }
+      if (Array.isArray(gasRes.data.wishes)) {
+        db.WeddingWishes = gasRes.data.wishes;
+      }
+      saveDb(db);
+    }
+  }
+
+  res.json({
+    ok: true,
+    guests: db.Guests,
+    wishes: db.WeddingWishes,
+    gasConnected: secrets.gasConnected,
+    gasWebAppUrl: secrets.gasWebAppUrl,
+  });
+});
+
+app.post('/api/guests', async (req: Request, res: Response) => {
+  const rawName = String(
+    req.body?.guestName || req.body?.khmerName || req.body?.englishName || ''
+  ).trim();
+
+  if (!rawName) {
+    res.status(400).json({
+      ok: false,
+      error: 'សូមបញ្ចូលឈ្មោះភ្ញៀវ។ / Please enter the guest name.',
+    });
+    return;
+  }
+
+  const db = loadDb();
+  const secrets = loadRuntimeSecrets();
+
+  // Pull latest guests from Google Sheets first so we don't collide on slugs
+  if (secrets.gasWebAppUrl) {
+    const gasCheck = await callGoogleAppsScript('getAdminDashboardStats');
+    if (gasCheck.ok && Array.isArray(gasCheck.data?.guests)) {
+      db.Guests = gasCheck.data.guests;
+    }
+  }
+
+  const baseSlug = createSlug(rawName);
+  let slug = baseSlug;
+  let counter = 2;
+  while (db.Guests.some((g) => String(g.slug || '').toLowerCase() === slug.toLowerCase())) {
+    slug = `${baseSlug}-${counter++}`;
+  }
+
+  const guestId = `GST-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+  const invitationToken = crypto.randomBytes(16).toString('hex');
+  const nowIso = new Date().toISOString();
+
+  const newGuest: GuestRecord & { personalizedUrl?: string } = {
+    guestId,
+    khmerName: rawName,
+    englishName: '',
+    slug,
+    invitationToken,
+    phoneNumber: '',
+    category: 'Friends',
+    allowedAttendees: 2,
+    invitationStatus: 'Created',
+    rsvpStatus: 'Pending',
+    confirmedAttendees: 0,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+    personalizedUrl: `/invitation/${slug}`,
+  };
+
+  db.Guests.unshift(newGuest);
+  saveDb(db);
+
+  let savedToGoogleSheets = false;
+  if (secrets.gasWebAppUrl) {
+    const gasRes = await callGoogleAppsScript('createGuest', { guest: newGuest });
+    savedToGoogleSheets = gasRes.ok;
+  }
+
+  res.json({
+    ok: true,
+    guest: newGuest,
+    guests: db.Guests,
+    savedToGoogleSheets,
+  });
+});
+
+app.delete('/api/guests/:guestId', async (req: Request, res: Response) => {
+  const { guestId } = req.params;
+  const db = loadDb();
+  db.Guests = db.Guests.filter((g) => g.guestId !== guestId);
+  saveDb(db);
+
+  const secrets = loadRuntimeSecrets();
+  if (secrets.gasWebAppUrl) {
+    await callGoogleAppsScript('deleteGuest', { guestId });
+  }
+
+  res.json({
+    ok: true,
+    guests: db.Guests,
+  });
 });
 
 // ============================================================================
