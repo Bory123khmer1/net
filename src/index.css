@@ -1,0 +1,69 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-khmer-title: 'Moul', 'Moulpali', serif;
+    --font-khmer-body: 'Kantumruy Pro', sans-serif;
+    --font-en-display: 'Cinzel', 'Cormorant Garamond', serif;
+    --font-en-serif: 'Cormorant Garamond', Georgia, serif;
+    --font-sans-ui: 'Plus Jakarta Sans', 'Kantumruy Pro', sans-serif;
+  }
+
+  body {
+    font-family: var(--font-khmer-body), var(--font-sans-ui);
+    background-color: #FBF8F1;
+    color: #2A2118;
+    overflow-x: hidden;
+  }
+}
+
+.font-khmer-title {
+  font-family: var(--font-khmer-title);
+  line-height: 1.85;
+}
+
+.font-khmer-body {
+  font-family: var(--font-khmer-body);
+  line-height: 1.8;
+}
+
+.font-en-display {
+  font-family: var(--font-en-display);
+}
+
+.font-en-serif {
+  font-family: var(--font-en-serif);
+}
+
+.font-ui {
+  font-family: var(--font-sans-ui);
+}
+
+.gold-gradient-text {
+  background: linear-gradient(135deg, #8B6514 0%, #C99E32 38%, #A37A1E 68%, #7A5610 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.gold-metallic-border {
+  border-color: rgba(184, 137, 40, 0.35);
+}
+
+.khmer-card-paper {
+  background-color: #FBF8F1;
+  background-image:
+    radial-gradient(circle at 50% 0%, rgba(201, 158, 50, 0.10) 0%, transparent 65%),
+    radial-gradient(circle at 50% 100%, rgba(201, 158, 50, 0.08) 0%, transparent 65%);
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  body {
+    background: #FFFFFF !important;
+  }
+}

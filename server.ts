@@ -1,0 +1,1803 @@
+import crypto from 'crypto';
+import dotenv from 'dotenv';
+import express, { Request, Response, NextFunction } from 'express';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import type {
+  ActivityLogRecord,
+  DashboardStatistics,
+  GuestRecord,
+  IntegrationStatus,
+  InvitationRecord,
+  PublicGuestInvitation,
+  RsvpRecord,
+  WeddingSettings,
+  WeddingWishRecord,
+} from './src/types/wedding.ts';
+
+dotenv.config();
+
+/**
+ * Resolve writable data directory:
+ * - On Vercel Serverless Functions (`process.env.VERCEL`), `/var/task` is read-only,
+ *   so we must use `os.tmpdir()` (`/tmp/wedding-data`) for local cache while
+ *   Google Sheets (`GAS_WEB_APP_URL`) acts as the primary persistent database.
+ * - Locally or on stateful containers, use `./data`.
+ */
+function resolveWritableDataDir(): string {
+  if (process.env.VERCEL) {
+    const tmpDir = path.join(os.tmpdir(), 'kheng-sila-sueng-phanet-wedding-data');
+    try {
+      if (!fs.existsSync(tmpDir)) {
+        fs.mkdirSync(tmpDir, { recursive: true });
+      }
+      return tmpDir;
+    } catch {
+      return os.tmpdir();
+    }
+  }
+
+  const localDir = path.resolve(process.cwd(), 'data');
+  try {
+    if (!fs.existsSync(localDir)) {
+      fs.mkdirSync(localDir, { recursive: true });
+    }
+    return localDir;
+  } catch {
+    const fallbackTmp = path.join(os.tmpdir(), 'kheng-sila-sueng-phanet-wedding-data');
+    try {
+      if (!fs.existsSync(fallbackTmp)) {
+        fs.mkdirSync(fallbackTmp, { recursive: true });
+      }
+    } catch {
+      // Ignore
+    }
+    return fallbackTmp;
+  }
+}
+
+const DATA_DIR = resolveWritableDataDir();
+const DB_FILE = path.join(DATA_DIR, 'wedding-db.json');
+const RUNTIME_CONFIG_FILE = path.join(DATA_DIR, 'runtime-secrets.json');
+
+interface AdminAccount {
+  adminId: string;
+  username: string;
+  passwordSalt: string;
+  passwordHash: string;
+  createdAt: string;
+}
+
+interface AdminSession {
+  token: string;
+  username: string;
+  expiresAt: number;
+}
+
+interface RuntimeSecrets {
+  gasWebAppUrl: string;
+  gasApiSecret: string;
+  gasConnected: boolean;
+  gasLastVerifiedAt: string | null;
+  gasLastError: string | null;
+  telegramBotToken: string; // Stored strictly server-side or in GAS Script Properties; NEVER returned to client
+  telegramChatId: string;
+}
+
+interface DatabaseSchema {
+  Admins: AdminAccount[];
+  WeddingSettings: WeddingSettings;
+  Guests: GuestRecord[];
+  Invitations: InvitationRecord[];
+  RSVP: RsvpRecord[];
+  WeddingWishes: WeddingWishRecord[];
+  ActivityLogs: ActivityLogRecord[];
+}
+
+const activeSessions = new Map<string, AdminSession>();
+const rateLimitMap = new Map<string, { lastSubmit: number; lastHash: string }>();
+
+function getSessionSigningSecret(): string {
+  return (
+    process.env.SESSION_SECRET ||
+    process.env.GAS_API_SECRET ||
+    process.env.ADMIN_INITIAL_PASSWORD ||
+    'kheng-sila-sueng-phanet-2026-12-04-hmac-secret'
+  );
+}
+
+/**
+ * Creates a stateless HMAC-SHA256 signed Admin token so sessions survive across
+ * Vercel Serverless Function cold starts and multiple Lambda instances.
+ */
+function createStatelessAdminToken(username: string): string {
+  const expiresAt = Date.now() + 1000 * 60 * 60 * 24 * 7; // 7 days
+  const payload = Buffer.from(JSON.stringify({ u: username, exp: expiresAt })).toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', getSessionSigningSecret())
+    .update(payload)
+    .digest('base64url');
+  const token = `${payload}.${sig}`;
+  activeSessions.set(token, { token, username, expiresAt });
+  return token;
+}
+
+function verifyStatelessAdminToken(token: string): { valid: boolean; username?: string } {
+  if (!token) return { valid: false };
+  const inMemory = activeSessions.get(token);
+  if (inMemory && inMemory.expiresAt > Date.now()) {
+    return { valid: true, username: inMemory.username };
+  }
+
+  const parts = token.split('.');
+  if (parts.length !== 2) return { valid: false };
+  const [payload, sig] = parts;
+  const expectedSig = crypto
+    .createHmac('sha256', getSessionSigningSecret())
+    .update(payload)
+    .digest('base64url');
+
+  try {
+    if (
+      sig.length !== expectedSig.length ||
+      !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expectedSig))
+    ) {
+      return { valid: false };
+    }
+    const decoded = JSON.parse(Buffer.from(payload, 'base64url').toString('utf-8'));
+    if (!decoded || typeof decoded.u !== 'string' || typeof decoded.exp !== 'number') {
+      return { valid: false };
+    }
+    if (decoded.exp < Date.now()) {
+      return { valid: false };
+    }
+    return { valid: true, username: decoded.u };
+  } catch {
+    return { valid: false };
+  }
+}
+
+export function getDefaultSettings(): WeddingSettings {
+  return {
+    groomNameKm: 'ខេង សីលា',
+    brideNameKm: 'សុឹង ផាណេត',
+    coupleNameEn: 'KHENG SILA & SUENG PHANET',
+    groomNameEn: 'KHENG SILA',
+    brideNameEn: 'SUENG PHANET',
+    weddingDateISO: '2026-12-04T17:00:00+07:00',
+    weddingDateDisplayKm: 'ថ្ងៃសុក្រ ទី០៤ ខែធ្នូ ឆ្នាំ២០២៦',
+    weddingDateDisplayEn: 'Friday, December 4, 2026',
+    weddingTimeDisplayKm: 'ម៉ោង ៥:០០ ល្ងាច',
+    weddingTimeDisplayEn: '5:00 PM',
+    mainLanguage: 'km',
+    secondaryLanguage: 'en',
+    // Personal details intentionally empty until configured by Admin (never invented)
+    groomFatherNameKm: '',
+    groomMotherNameKm: '',
+    groomFatherNameEn: '',
+    groomMotherNameEn: '',
+    brideFatherNameKm: '',
+    brideMotherNameKm: '',
+    brideFatherNameEn: '',
+    brideMotherNameEn: '',
+    venueNameKm: '',
+    venueNameEn: '',
+    venueAddressKm: '',
+    venueAddressEn: '',
+    googleMapsUrl: '',
+    googleMapsEmbedUrl: '',
+    invitationTitleKm: 'សិរីមង្គលអាពាហ៍ពិពាហ៍',
+    invitationTitleEn: 'The Wedding Celebration Of',
+    invitationMessageKm:
+      'យើងខ្ញុំមានកិត្តិយសសូមគោរពអញ្ជើញ ឯកឧត្តម លោកជំទាវ អ្នកឧកញ៉ា ឧកញ៉ា លោក លោកស្រី អ្នកនាងកញ្ញា អញ្ជើញចូលរួមជាអធិបតី និងជាភ្ញៀវកិត្តិយស ដើម្បីប្រសិទ្ធពរជ័យ សិរីសួស្តី ជ័យមង្គល ក្នុងពិធីមង្គលអាពាហ៍ពិពាហ៍របស់យើងខ្ញុំទាំងពីរ។',
+    invitationMessageEn:
+      'With joyful hearts and highest respect, we cordially invite Your Excellency, Lok Chumteav, Oknha, Ladies and Gentlemen to honor us with your presence and blessings at our wedding celebration.',
+    backgroundMusicUrl: 'https://www.youtube.com/watch?v=Trjrj_fQnIM&list=RDTrjrj_fQnIM&start_radio=1',
+    backgroundMusicTitle: 'បទចម្រៀងអាពាហ៍ពិពាហ៍ — ខេង សីលា & សុឹង ផាណេត',
+    heroPhotoUrl: '/images/couple-1.jpg',
+    galleryPhotos: [
+      {
+        id: 'gal-1',
+        url: '/images/couple-1.jpg',
+        captionKm: 'ខេង សីលា និង សុឹង ផាណេត — សម្លៀកបំពាក់ប្រពៃណីខ្មែរនៅមុខប្រាសាទអង្គរវត្ត',
+        captionEn: 'Kheng Sila & Sueng Phanet — Traditional Khmer Attire at Angkor Wat Sunrise',
+        aspectRatio: '3:4',
+      },
+      {
+        id: 'gal-2',
+        url: '/images/couple-2.jpg',
+        captionKm: 'ពិធីកាន់พานផ្កាស្លា និងកម្រងផ្កាម្លិះប្រពៃណីខ្មែរ',
+        captionEn: 'Traditional Khmer Pka Sla Phan & Jasmine Garland Portrait',
+        aspectRatio: '3:4',
+      },
+      {
+        id: 'gal-3',
+        url: '/images/couple-3.jpg',
+        captionKm: 'សិរីសួស្តីអាពាហ៍ពិពាហ៍ — ឈុតប្រពៃណីខ្មែរកាន់ឆ័ត្រមង្គល និងพานផ្កាស្លា',
+        captionEn: 'Royal Khmer Ceremonial Umbrella & Pka Sla Blessing',
+        aspectRatio: '3:4',
+      },
+      {
+        id: 'gal-4',
+        url: '/images/couple-4.jpg',
+        captionKm: 'ខេង សីលា និង សុឹង ផាណេត — ឯកសណ្ឋានកងយោធពលខេមរភូមិន្ទ និងគ្រូបង្រៀន',
+        captionEn: 'Kheng Sila & Sueng Phanet — Military & Teacher Uniform Portrait with Bouquet',
+        aspectRatio: '3:4',
+      },
+      {
+        id: 'gal-5',
+        url: '/images/couple-5.jpg',
+        captionKm: 'ស្នាមញញឹមនៃក្តីស្រឡាញ់ — អ្នកគ្រូបង្រៀន និងនាយទាហាន',
+        captionEn: 'A Shared Devotion to Duty & Education',
+        aspectRatio: '3:4',
+      },
+      {
+        id: 'gal-6',
+        url: '/images/couple-6.jpg',
+        captionKm: 'អនុស្សាវរីយ៍នៅសួនច្បាររាជធានីភ្នំពេញ — ថ្ងៃទី០៤ ខែធ្នូ ឆ្នាំ២០២៦',
+        captionEn: 'Commemorative Portrait in Phnom Penh Park Plaza',
+        aspectRatio: '3:4',
+      },
+    ],
+    schedule: [
+      {
+        id: 'sch-1',
+        timeKm: 'ម៉ោង ៤:៣០ រសៀល',
+        timeEn: '4:30 PM',
+        titleKm: 'ទទួលស្វាគមន៍ភ្ញៀវកិត្តិយស និងថតរូបអនុស្សាវរីយ៍',
+        titleEn: 'Guest Arrival & Welcome Photography',
+        descriptionKm: 'គោរពទទួលស្វាគមន៍ភ្ញៀវកិត្តិយសទាំងអស់ដោយក្តីគោរពរាប់អាន',
+        descriptionEn: 'Warm welcome reception and commemorative portraits with the couple',
+      },
+      {
+        id: 'sch-2',
+        timeKm: 'ម៉ោង ៥:០០ ល្ងាច',
+        timeEn: '5:00 PM',
+        titleKm: 'ចាប់ផ្តើមពិធីពិសាភោជនាហារសិរីមង្គល',
+        titleEn: 'Wedding Banquet Begins',
+        descriptionKm: 'អញ្ជើញភ្ញៀវកិត្តិយសពិសាភោជនាហារ និងទស្សនាតន្ត្រីសម័យ',
+        descriptionEn: 'Formal wedding banquet and live musical performance',
+      },
+      {
+        id: 'sch-3',
+        timeKm: 'ម៉ោង ៦:៣០ ល្ងាច',
+        timeEn: '6:30 PM',
+        titleKm: 'ពិធីកាត់នំអាពាហ៍ពិពាហ៍ និងលើកកែវជូនពរជ័យ',
+        titleEn: 'Cake Cutting & Champagne Toast',
+        descriptionKm: 'គូស្វាមីភរិយាថ្មីឡើងថ្លែងអំណរគុណ និងទទួលពរជ័យពីភ្ញៀវកិត្តិយស',
+        descriptionEn: 'Words of gratitude and celebratory toast with honored guests',
+      },
+    ],
+    themePrimaryGold: '#B88928',
+    themeBackgroundIvory: '#FBF8F1',
+    telegramNotificationsEnabled: true,
+    autoApproveWishes: true,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+function loadRuntimeSecrets(): RuntimeSecrets {
+  const defaults: RuntimeSecrets = {
+    gasWebAppUrl: process.env.GAS_WEB_APP_URL || '',
+    gasApiSecret: process.env.GAS_API_SECRET || '',
+    gasConnected: Boolean(process.env.GAS_WEB_APP_URL),
+    gasLastVerifiedAt: null,
+    gasLastError: null,
+    telegramBotToken: process.env.TELEGRAM_BOT_TOKEN || '',
+    telegramChatId: process.env.TELEGRAM_CHAT_ID || '',
+  };
+
+  if (fs.existsSync(RUNTIME_CONFIG_FILE)) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(RUNTIME_CONFIG_FILE, 'utf-8'));
+      return {
+        ...defaults,
+        ...parsed,
+        gasWebAppUrl: parsed.gasWebAppUrl || defaults.gasWebAppUrl,
+        gasApiSecret: parsed.gasApiSecret || defaults.gasApiSecret,
+        telegramBotToken: parsed.telegramBotToken || defaults.telegramBotToken,
+        telegramChatId: parsed.telegramChatId || defaults.telegramChatId,
+      };
+    } catch {
+      return defaults;
+    }
+  }
+  return defaults;
+}
+
+function saveRuntimeSecrets(secrets: RuntimeSecrets): void {
+  try {
+    fs.writeFileSync(RUNTIME_CONFIG_FILE, JSON.stringify(secrets, null, 2), 'utf-8');
+  } catch {
+    // Ignore write errors on read-only environments
+  }
+}
+
+function hashPassword(password: string, salt: string): string {
+  return crypto.pbkdf2Sync(password, salt, 10000, 64, 'sha512').toString('hex');
+}
+
+function loadDb(): DatabaseSchema {
+  const defaults = getDefaultSettings();
+
+  if (fs.existsSync(DB_FILE)) {
+    try {
+      const raw = JSON.parse(fs.readFileSync(DB_FILE, 'utf-8'));
+      const loadedSettings: WeddingSettings = {
+        ...defaults,
+        ...(raw.WeddingSettings || {}),
+      };
+      if (!loadedSettings.backgroundMusicUrl) {
+        loadedSettings.backgroundMusicUrl = defaults.backgroundMusicUrl;
+      }
+      if (
+        !loadedSettings.heroPhotoUrl ||
+        loadedSettings.heroPhotoUrl.startsWith('/src/assets/')
+      ) {
+        loadedSettings.heroPhotoUrl = defaults.heroPhotoUrl;
+      }
+      if (
+        !Array.isArray(loadedSettings.galleryPhotos) ||
+        loadedSettings.galleryPhotos.length < 6 ||
+        loadedSettings.galleryPhotos.some((p) => p.url?.startsWith('/src/assets/'))
+      ) {
+        loadedSettings.galleryPhotos = defaults.galleryPhotos;
+      }
+
+      const admins: AdminAccount[] = Array.isArray(raw.Admins) ? raw.Admins : [];
+      if (admins.length === 0 && process.env.ADMIN_INITIAL_PASSWORD) {
+        const salt = crypto.randomBytes(16).toString('hex');
+        admins.push({
+          adminId: 'ADM-01',
+          username: process.env.ADMIN_INITIAL_USERNAME || 'admin',
+          passwordSalt: salt,
+          passwordHash: hashPassword(process.env.ADMIN_INITIAL_PASSWORD, salt),
+          createdAt: new Date().toISOString(),
+        });
+      }
+
+      return {
+        Admins: admins,
+        WeddingSettings: loadedSettings,
+        Guests: Array.isArray(raw.Guests) ? raw.Guests : [],
+        Invitations: Array.isArray(raw.Invitations) ? raw.Invitations : [],
+        RSVP: Array.isArray(raw.RSVP) ? raw.RSVP : [],
+        WeddingWishes: Array.isArray(raw.WeddingWishes) ? raw.WeddingWishes : [],
+        ActivityLogs: Array.isArray(raw.ActivityLogs) ? raw.ActivityLogs : [],
+      };
+    } catch {
+      // Fallback to clean initialized schema
+    }
+  }
+
+  const initial: DatabaseSchema = {
+    Admins: [],
+    WeddingSettings: defaults,
+    Guests: [],
+    Invitations: [],
+    RSVP: [],
+    WeddingWishes: [],
+    ActivityLogs: [],
+  };
+
+  if (process.env.ADMIN_INITIAL_PASSWORD) {
+    const salt = crypto.randomBytes(16).toString('hex');
+    const hash = hashPassword(process.env.ADMIN_INITIAL_PASSWORD, salt);
+    initial.Admins.push({
+      adminId: 'ADM-01',
+      username: process.env.ADMIN_INITIAL_USERNAME || 'admin',
+      passwordSalt: salt,
+      passwordHash: hash,
+      createdAt: new Date().toISOString(),
+    });
+  }
+
+  saveDb(initial);
+  return initial;
+}
+
+function saveDb(db: DatabaseSchema): void {
+  try {
+    fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2), 'utf-8');
+  } catch {
+    // Ignore write errors on read-only environments
+  }
+}
+
+function appendLog(
+  db: DatabaseSchema,
+  action: string,
+  actor: string,
+  status: 'SUCCESS' | 'WARNING' | 'ERROR',
+  details: string
+): ActivityLogRecord {
+  const entry: ActivityLogRecord = {
+    logId: `LOG-${crypto.randomBytes(4).toString('hex').toUpperCase()}`,
+    timestamp: new Date().toISOString(),
+    action,
+    actor,
+    status,
+    details,
+  };
+  db.ActivityLogs.unshift(entry);
+  if (db.ActivityLogs.length > 250) {
+    db.ActivityLogs = db.ActivityLogs.slice(0, 250);
+  }
+  saveDb(db);
+  return entry;
+}
+
+function formatPhnomPenhTime(date = new Date()): string {
+  try {
+    return new Intl.DateTimeFormat('en-US', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+      timeZone: 'Asia/Phnom_Penh',
+    }).format(date);
+  } catch {
+    return date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+  }
+}
+
+function createSlug(input: string): string {
+  const cleaned = input
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9\u1780-\u17FF\s-]/g, '')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-');
+  return cleaned || `guest-${crypto.randomBytes(3).toString('hex')}`;
+}
+
+function maskUrl(url: string): string {
+  if (!url) return '';
+  if (url.length <= 28) return url;
+  return `${url.slice(0, 24)}...${url.slice(-10)}`;
+}
+
+function maskChatId(chatId: string): string {
+  if (!chatId) return '';
+  if (chatId.length <= 4) return chatId;
+  return `${chatId.slice(0, 2)}***${chatId.slice(-2)}`;
+}
+
+/**
+ * Proxy communication to deployed Google Apps Script Web App.
+ * Handles 302 redirects from script.google.com to script.googleusercontent.com automatically on the server.
+ */
+async function callGoogleAppsScript(
+  action: string,
+  payload: Record<string, unknown> = {}
+): Promise<{ ok: boolean; data?: any; error?: string }> {
+  const secrets = loadRuntimeSecrets();
+  if (!secrets.gasWebAppUrl) {
+    return { ok: false, error: 'GAS_WEB_APP_URL is not configured yet.' };
+  }
+
+  try {
+    const response = await fetch(secrets.gasWebAppUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'text/plain;charset=utf-8',
+        Accept: 'application/json',
+      },
+      redirect: 'follow',
+      body: JSON.stringify({
+        action,
+        apiSecret: secrets.gasApiSecret || undefined,
+        ...payload,
+      }),
+    });
+
+    const text = await response.text();
+    let parsed: any;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      return {
+        ok: false,
+        error: `Google Apps Script returned non-JSON response (HTTP ${response.status}). Make sure Web App is deployed with 'Who has access: Anyone'.`,
+      };
+    }
+
+    if (parsed && parsed.ok) {
+      secrets.gasConnected = true;
+      secrets.gasLastVerifiedAt = new Date().toISOString();
+      secrets.gasLastError = null;
+      saveRuntimeSecrets(secrets);
+      return { ok: true, data: parsed };
+    } else {
+      secrets.gasLastError = parsed?.error || 'Google Apps Script returned ok: false';
+      saveRuntimeSecrets(secrets);
+      return { ok: false, error: secrets.gasLastError || 'GAS request failed' };
+    }
+  } catch (err: any) {
+    secrets.gasConnected = false;
+    secrets.gasLastError = err?.message || String(err);
+    saveRuntimeSecrets(secrets);
+    return { ok: false, error: secrets.gasLastError || 'Network error calling GAS' };
+  }
+}
+
+/**
+ * Sends Telegram Bot notification via Google Apps Script OR direct server-side Telegram Bot API.
+ * Never exposes TELEGRAM_BOT_TOKEN to the client.
+ */
+async function dispatchTelegramMessage(
+  db: DatabaseSchema,
+  messageText: string,
+  forceSend = false
+): Promise<{ ok: boolean; error?: string; skipped?: boolean }> {
+  if (!forceSend && !db.WeddingSettings.telegramNotificationsEnabled) {
+    appendLog(
+      db,
+      'TELEGRAM_NOTIFICATION_SKIPPED',
+      'telegram-bot',
+      'WARNING',
+      'Notification skipped because Telegram notifications are set to OFF in Admin Settings.'
+    );
+    return { ok: false, skipped: true, error: 'Telegram notifications are disabled in settings.' };
+  }
+
+  const secrets = loadRuntimeSecrets();
+
+  if (secrets.telegramBotToken && secrets.telegramChatId) {
+    try {
+      const tgUrl = `https://api.telegram.org/bot${secrets.telegramBotToken}/sendMessage`;
+      const res = await fetch(tgUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: secrets.telegramChatId,
+          text: messageText,
+        }),
+      });
+      const json: any = await res.json();
+      if (res.ok && json.ok) {
+        appendLog(
+          db,
+          'TELEGRAM_NOTIFICATION_SENT',
+          'telegram-bot',
+          'SUCCESS',
+          `Telegram notification delivered to Chat ID ${maskChatId(secrets.telegramChatId)}.`
+        );
+        return { ok: true };
+      } else {
+        const errMsg = json?.description || `HTTP ${res.status}`;
+        appendLog(
+          db,
+          'TELEGRAM_NOTIFICATION_FAILED',
+          'telegram-bot',
+          'ERROR',
+          `Telegram API rejected message: ${errMsg}`
+        );
+        return { ok: false, error: errMsg };
+      }
+    } catch (err: any) {
+      const errMsg = err?.message || String(err);
+      appendLog(
+        db,
+        'TELEGRAM_NOTIFICATION_FAILED',
+        'telegram-bot',
+        'ERROR',
+        `Telegram request failed: ${errMsg}`
+      );
+      return { ok: false, error: errMsg };
+    }
+  }
+
+  if (secrets.gasWebAppUrl && forceSend) {
+    const gasRes = await callGoogleAppsScript('testTelegramConnection', {});
+    if (gasRes.ok) {
+      appendLog(
+        db,
+        'TELEGRAM_NOTIFICATION_SENT',
+        'google-apps-script',
+        'SUCCESS',
+        'Telegram notification sent via Google Apps Script Script Properties.'
+      );
+      return { ok: true };
+    }
+    appendLog(
+      db,
+      'TELEGRAM_NOTIFICATION_FAILED',
+      'google-apps-script',
+      'ERROR',
+      gasRes.error || 'GAS Telegram test failed.'
+    );
+    return { ok: false, error: gasRes.error };
+  }
+
+  appendLog(
+    db,
+    'TELEGRAM_NOT_CONFIGURED',
+    'telegram-bot',
+    'WARNING',
+    'Telegram Bot Token or Chat ID is not configured yet. Saved data safely without notification.'
+  );
+  return {
+    ok: false,
+    error:
+      'Telegram Bot Token and Chat ID are not configured yet. Please configure them in Setup / Admin Settings.',
+  };
+}
+
+function computeStatistics(db: DatabaseSchema): DashboardStatistics {
+  const totalInvitedGuests = db.Guests.length;
+  let confirmedGuests = 0;
+  let declinedGuests = 0;
+  let pendingResponses = 0;
+  let expectedAttendees = 0;
+  let totalAllowedCapacity = 0;
+  let invitationsOpenedCount = 0;
+  let invitationsSentCount = 0;
+  const categoryBreakdown: Record<string, number> = {};
+
+  for (const g of db.Guests) {
+    totalAllowedCapacity += Number(g.allowedAttendees || 1);
+    categoryBreakdown[g.category] = (categoryBreakdown[g.category] || 0) + 1;
+
+    if (g.invitationStatus === 'Opened') invitationsOpenedCount++;
+    if (g.invitationStatus === 'Sent' || g.invitationStatus === 'Opened') invitationsSentCount++;
+
+    if (g.rsvpStatus === 'Confirmed') {
+      confirmedGuests++;
+      expectedAttendees += Number(g.confirmedAttendees || 1);
+    } else if (g.rsvpStatus === 'Declined') {
+      declinedGuests++;
+    } else {
+      pendingResponses++;
+    }
+  }
+
+  const totalWeddingWishes = db.WeddingWishes.length;
+  const approvedWishesCount = db.WeddingWishes.filter((w) => w.status === 'Approved').length;
+  const pendingWishesCount = db.WeddingWishes.filter((w) => w.status === 'Pending').length;
+
+  return {
+    totalInvitedGuests,
+    confirmedGuests,
+    declinedGuests,
+    pendingResponses,
+    expectedAttendees,
+    totalAllowedCapacity,
+    totalWeddingWishes,
+    approvedWishesCount,
+    pendingWishesCount,
+    invitationsOpenedCount,
+    invitationsSentCount,
+    categoryBreakdown,
+  };
+}
+
+function getIntegrationStatus(db: DatabaseSchema): IntegrationStatus {
+  const secrets = loadRuntimeSecrets();
+  const telegramConfigured = Boolean(
+    (secrets.telegramBotToken && secrets.telegramChatId) ||
+      (secrets.gasConnected && secrets.telegramChatId)
+  );
+  return {
+    gasWebAppConnected: secrets.gasConnected,
+    gasWebAppUrlConfigured: Boolean(secrets.gasWebAppUrl),
+    gasWebAppUrlMasked: maskUrl(secrets.gasWebAppUrl),
+    gasLastVerifiedAt: secrets.gasLastVerifiedAt,
+    gasLastError: secrets.gasLastError,
+    telegramConfigured,
+    telegramNotificationsEnabled: db.WeddingSettings.telegramNotificationsEnabled,
+    telegramChatIdMasked: maskChatId(secrets.telegramChatId),
+    adminAccountConfigured: db.Admins.length > 0 || Boolean(process.env.GAS_WEB_APP_URL),
+    storageMode: secrets.gasConnected ? 'GOOGLE_SHEETS_GAS' : 'SETUP_REQUIRED_FALLBACK',
+  };
+}
+
+function requireAdminAuth(req: Request, res: Response, next: NextFunction) {
+  const authHeader = req.headers.authorization || '';
+  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+
+  if (!token) {
+    res.status(401).json({ ok: false, error: 'Authentication required. Please log in as Admin.' });
+    return;
+  }
+
+  const verified = verifyStatelessAdminToken(token);
+  if (!verified.valid || !verified.username) {
+    res.status(401).json({
+      ok: false,
+      error: 'Admin session expired or invalid. Please log in again.',
+    });
+    return;
+  }
+
+  (req as any).adminUser = verified.username;
+  next();
+}
+
+const app = express();
+app.use(express.json({ limit: '50mb' }));
+
+const uploadsDir = path.join(DATA_DIR, 'uploads');
+try {
+  if (!fs.existsSync(uploadsDir)) {
+    fs.mkdirSync(uploadsDir, { recursive: true });
+  }
+} catch {
+  // Ignore on read-only FS
+}
+app.use('/uploads', express.static(uploadsDir));
+
+// ============================================================================
+// PUBLIC API ENDPOINTS
+// ============================================================================
+
+app.get('/api/public/wedding', async (_req: Request, res: Response) => {
+  const db = loadDb();
+  const secrets = loadRuntimeSecrets();
+
+  if (secrets.gasWebAppUrl) {
+    const gasRes = await callGoogleAppsScript('getPublicWeddingSettings');
+    if (gasRes.ok && gasRes.data?.settings) {
+      db.WeddingSettings = {
+        ...db.WeddingSettings,
+        ...gasRes.data.settings,
+        groomNameKm: gasRes.data.settings.groomNameKm || 'ខេង សីលា',
+        brideNameKm: gasRes.data.settings.brideNameKm || 'សុឹង ផាណេត',
+        coupleNameEn: gasRes.data.settings.coupleNameEn || 'KHENG SILA & SUENG PHANET',
+        backgroundMusicUrl:
+          gasRes.data.settings.backgroundMusicUrl ||
+          'https://www.youtube.com/watch?v=Trjrj_fQnIM&list=RDTrjrj_fQnIM&start_radio=1',
+      };
+      if (Array.isArray(gasRes.data.wishes)) {
+        db.WeddingWishes = gasRes.data.wishes;
+      }
+      saveDb(db);
+    }
+  }
+
+  const approvedWishes = db.WeddingWishes.filter((w) => w.status === 'Approved');
+
+  res.json({
+    ok: true,
+    settings: db.WeddingSettings,
+    wishes: approvedWishes,
+    integration: getIntegrationStatus(db),
+  });
+});
+
+app.get('/api/public/invitation/:slugOrToken', async (req: Request, res: Response) => {
+  const slugOrToken = String(req.params.slugOrToken || '').trim();
+  const queryToken = String(req.query.token || '').trim();
+
+  if (!slugOrToken) {
+    res.status(400).json({ ok: false, error: 'Missing invitation identifier.' });
+    return;
+  }
+
+  const db = loadDb();
+  const secrets = loadRuntimeSecrets();
+
+  if (secrets.gasWebAppUrl) {
+    const gasRes = await callGoogleAppsScript('getPersonalizedInvitation', {
+      slug: slugOrToken,
+      token: queryToken || slugOrToken,
+    });
+    if (gasRes.ok && gasRes.data?.invitation) {
+      res.json({
+        ok: true,
+        invitation: gasRes.data.invitation,
+      });
+      return;
+    }
+  }
+
+  const guest = db.Guests.find(
+    (g) =>
+      g.invitationToken === slugOrToken ||
+      (queryToken &&
+        g.invitationToken === queryToken &&
+        g.slug.toLowerCase() === slugOrToken.toLowerCase()) ||
+      g.slug.toLowerCase() === slugOrToken.toLowerCase()
+  );
+
+  if (!guest) {
+    res.status(404).json({
+      ok: false,
+      error: 'រកមិនឃើញលិខិតអញ្ជើញនេះទេ / Personalized invitation link not found.',
+    });
+    return;
+  }
+
+  if (guest.invitationStatus !== 'Opened') {
+    guest.invitationStatus = 'Opened';
+    guest.updatedAt = new Date().toISOString();
+    const invRecord = db.Invitations.find((inv) => inv.guestId === guest.guestId);
+    if (invRecord) {
+      invRecord.status = 'Opened';
+      invRecord.openedAt = new Date().toISOString();
+    }
+    appendLog(
+      db,
+      'INVITATION_OPENED',
+      guest.khmerName || guest.englishName,
+      'SUCCESS',
+      `Guest opened personalized link (/invitation/${guest.slug})`
+    );
+    saveDb(db);
+  }
+
+  const existingRsvp = db.RSVP.find((r) => r.guestId === guest.guestId);
+
+  const safeInvitation: PublicGuestInvitation = {
+    guestId: guest.guestId,
+    khmerName: guest.khmerName,
+    englishName: guest.englishName,
+    slug: guest.slug,
+    invitationToken: guest.invitationToken,
+    category: guest.category,
+    allowedAttendees: guest.allowedAttendees,
+    invitationStatus: guest.invitationStatus,
+    rsvpStatus: guest.rsvpStatus,
+    existingRsvp: existingRsvp
+      ? {
+          status: existingRsvp.status,
+          attendeeCount: existingRsvp.attendeeCount,
+          message: existingRsvp.message,
+          updatedAt: existingRsvp.updatedAt,
+        }
+      : null,
+  };
+
+  res.json({ ok: true, invitation: safeInvitation });
+});
+
+app.post('/api/public/rsvp', async (req: Request, res: Response) => {
+  const { invitationToken, slug, status, attendeeCount, message } = req.body || {};
+  const cleanToken = String(invitationToken || '').trim();
+  const cleanSlug = String(slug || '').trim().toLowerCase();
+  const cleanStatus =
+    status === 'Confirmed' ? 'Confirmed' : status === 'Declined' ? 'Declined' : null;
+  const cleanMessage = String(message || '').trim().slice(0, 600);
+
+  if (!cleanStatus) {
+    res.status(400).json({ ok: false, error: 'Please select Confirmed or Declined.' });
+    return;
+  }
+
+  const db = loadDb();
+  const secrets = loadRuntimeSecrets();
+
+  // If connected to GAS and guest isn't in local /tmp yet on Vercel, forward directly to GAS
+  let guest = db.Guests.find(
+    (g) =>
+      (cleanToken && g.invitationToken === cleanToken) ||
+      (cleanSlug && g.slug.toLowerCase() === cleanSlug)
+  );
+
+  if (!guest && secrets.gasWebAppUrl) {
+    const gasRes = await callGoogleAppsScript('submitRSVP', {
+      invitationToken: cleanToken,
+      slug: cleanSlug,
+      status: cleanStatus,
+      attendeeCount: Number(attendeeCount || 1),
+      message: cleanMessage,
+    });
+    if (gasRes.ok && gasRes.data?.rsvp) {
+      res.json({
+        ok: true,
+        rsvp: gasRes.data.rsvp,
+        telegramNotified: Boolean(gasRes.data.telegramNotified),
+      });
+      return;
+    }
+  }
+
+  if (!guest) {
+    res.status(403).json({
+      ok: false,
+      error:
+        'សិទ្ធិមិនត្រឹមត្រូវ៖ ភ្ញៀវអាចឆ្លើយតប RSVP បានតែតាមរយៈលិខិតអញ្ជើញផ្ទាល់ខ្លួនប៉ុណ្ណោះ។ / Invalid guest token. Only invited guests with a valid personal link can submit an RSVP.',
+    });
+    return;
+  }
+
+  const requestedCount = Number(attendeeCount || 1);
+  if (
+    cleanStatus === 'Confirmed' &&
+    (isNaN(requestedCount) || requestedCount < 1 || requestedCount > guest.allowedAttendees)
+  ) {
+    res.status(400).json({
+      ok: false,
+      error: `ចំនួនអ្នកចូលរួមត្រូវនៅចន្លោះពី 1 ដល់ ${guest.allowedAttendees} នាក់។ / Attendee count must be between 1 and ${guest.allowedAttendees}.`,
+    });
+    return;
+  }
+
+  const finalAttendees = cleanStatus === 'Confirmed' ? requestedCount : 0;
+  const nowIso = new Date().toISOString();
+
+  guest.rsvpStatus = cleanStatus;
+  guest.confirmedAttendees = finalAttendees;
+  guest.invitationStatus = 'Opened';
+  guest.updatedAt = nowIso;
+
+  let rsvpRecord = db.RSVP.find((r) => r.guestId === guest.guestId);
+  const isUpdate = Boolean(rsvpRecord);
+
+  if (rsvpRecord) {
+    rsvpRecord.status = cleanStatus;
+    rsvpRecord.attendeeCount = finalAttendees;
+    rsvpRecord.message = cleanMessage;
+    rsvpRecord.updatedAt = nowIso;
+  } else {
+    rsvpRecord = {
+      rsvpId: `RSVP-${crypto.randomBytes(4).toString('hex').toUpperCase()}`,
+      guestId: guest.guestId,
+      guestNameKm: guest.khmerName,
+      guestNameEn: guest.englishName,
+      status: cleanStatus,
+      attendeeCount: finalAttendees,
+      allowedAttendees: guest.allowedAttendees,
+      message: cleanMessage,
+      submittedAt: nowIso,
+      updatedAt: nowIso,
+    };
+    db.RSVP.unshift(rsvpRecord);
+  }
+
+  appendLog(
+    db,
+    isUpdate ? 'UPDATE_RSVP' : 'SUBMIT_RSVP',
+    guest.khmerName || guest.englishName,
+    'SUCCESS',
+    `Guest ${guest.guestId} (${guest.khmerName || guest.englishName}) ${cleanStatus.toUpperCase()} — Attendees: ${finalAttendees}/${guest.allowedAttendees}`
+  );
+  saveDb(db);
+
+  let gasHandledTelegram = false;
+  if (secrets.gasWebAppUrl) {
+    const gasRes = await callGoogleAppsScript(isUpdate ? 'updateRSVP' : 'submitRSVP', {
+      invitationToken: guest.invitationToken,
+      slug: guest.slug,
+      status: cleanStatus,
+      attendeeCount: finalAttendees,
+      message: cleanMessage,
+    });
+    if (gasRes.ok && gasRes.data?.telegramNotified) {
+      gasHandledTelegram = true;
+    }
+  }
+
+  let telegramNotified = gasHandledTelegram;
+  if (!gasHandledTelegram) {
+    const formattedTime = formatPhnomPenhTime();
+    const displayGuestName = guest.khmerName || guest.englishName;
+    const statusLabel = cleanStatus === 'Confirmed' ? 'CONFIRMED' : 'DECLINED';
+    const tgText = [
+      '💍 NEW RSVP',
+      '',
+      `👤 Guest: ${displayGuestName}`,
+      `✅ Status: ${statusLabel}`,
+      `👥 Attendees: ${finalAttendees}`,
+      cleanMessage ? `💬 Message: ${cleanMessage}` : null,
+      `🕒 Time: ${formattedTime}`,
+      `📌 Event: ${db.WeddingSettings.coupleNameEn}`,
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    const tgResult = await dispatchTelegramMessage(db, tgText, false);
+    telegramNotified = tgResult.ok;
+  }
+
+  res.json({
+    ok: true,
+    rsvp: rsvpRecord,
+    telegramNotified,
+  });
+});
+
+app.post('/api/public/wishes', async (req: Request, res: Response) => {
+  const { guestName, message, guestId, guestSlug, invitationUrl } = req.body || {};
+  const cleanName = String(guestName || '').trim().slice(0, 120);
+  const cleanMessage = String(message || '').trim().slice(0, 1000);
+  const cleanGuestId = String(guestId || 'PUBLIC_VISITOR').trim();
+  const cleanSlug = String(guestSlug || '').trim();
+  const cleanUrl = String(invitationUrl || '').trim();
+
+  if (!cleanName || !cleanMessage) {
+    res.status(400).json({
+      ok: false,
+      error:
+        'សូមបំពេញឈ្មោះ និងសារជូនពររបស់លោកអ្នក។ / Please enter both your name and wedding wish message.',
+    });
+    return;
+  }
+
+  const clientKey = `${req.ip || 'ip'}-${cleanGuestId}-${cleanName.toLowerCase()}`;
+  const contentHash = crypto
+    .createHash('sha256')
+    .update(`${cleanName}:${cleanMessage}`)
+    .digest('hex');
+  const prev = rateLimitMap.get(clientKey);
+  const nowMs = Date.now();
+
+  if (prev) {
+    if (prev.lastHash === contentHash && nowMs - prev.lastSubmit < 120_000) {
+      res.status(429).json({
+        ok: false,
+        error: 'សារជូនពរនេះត្រូវបានផ្ញើរួចហើយ។ / This exact wedding wish was just submitted.',
+      });
+      return;
+    }
+    if (nowMs - prev.lastSubmit < 8_000) {
+      res.status(429).json({
+        ok: false,
+        error:
+          'សូមរង់ចាំបន្តិចមុននឹងផ្ញើសារម្តងទៀត។ / Please wait a few seconds before submitting another wish.',
+      });
+      return;
+    }
+  }
+  rateLimitMap.set(clientKey, { lastSubmit: nowMs, lastHash: contentHash });
+
+  const db = loadDb();
+  const nowIso = new Date().toISOString();
+  const wishRecord: WeddingWishRecord = {
+    wishId: `WISH-${crypto.randomBytes(4).toString('hex').toUpperCase()}`,
+    guestId: cleanGuestId,
+    guestName: cleanName,
+    guestSlug: cleanSlug,
+    message: cleanMessage,
+    status: db.WeddingSettings.autoApproveWishes ? 'Approved' : 'Pending',
+    createdAt: nowIso,
+  };
+
+  db.WeddingWishes.unshift(wishRecord);
+  appendLog(
+    db,
+    'SUBMIT_WEDDING_WISH',
+    cleanName,
+    'SUCCESS',
+    `Saved wedding wish ${wishRecord.wishId} from ${cleanName} (${cleanGuestId})`
+  );
+  saveDb(db);
+
+  const secrets = loadRuntimeSecrets();
+  let gasHandledTelegram = false;
+
+  if (secrets.gasWebAppUrl) {
+    const gasRes = await callGoogleAppsScript('submitWeddingWish', {
+      guestName: cleanName,
+      message: cleanMessage,
+      guestId: cleanGuestId,
+      guestSlug: cleanSlug,
+      invitationUrl: cleanUrl,
+    });
+    if (gasRes.ok && gasRes.data?.telegramNotified) {
+      gasHandledTelegram = true;
+    }
+  }
+
+  let telegramNotified = gasHandledTelegram;
+  if (!gasHandledTelegram) {
+    const formattedTime = formatPhnomPenhTime();
+    const tgText = [
+      '💌 NEW WEDDING WISH',
+      '',
+      `👤 Guest: ${cleanName}`,
+      `🆔 Guest ID: ${cleanGuestId}`,
+      cleanUrl ? `🔗 Invitation: ${cleanUrl}` : null,
+      `💬 Message: ${cleanMessage}`,
+      `🕒 Time: ${formattedTime}`,
+      `📌 Event: ${db.WeddingSettings.coupleNameEn}`,
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    const tgResult = await dispatchTelegramMessage(db, tgText, false);
+    telegramNotified = tgResult.ok;
+  }
+
+  res.json({
+    ok: true,
+    wish: wishRecord,
+    telegramNotified,
+  });
+});
+
+// Direct Couple Photo Upload endpoint (saves compressed Data URLs into WeddingSettings + Google Sheets)
+app.post('/api/public/upload-couple-photos', async (req: Request, res: Response) => {
+  try {
+    const { files, setFirstAsHero } = req.body || {};
+    if (!Array.isArray(files) || files.length === 0) {
+      res.status(400).json({ ok: false, error: 'No image files provided.' });
+      return;
+    }
+
+    const db = loadDb();
+    const savedPhotos = [];
+
+    for (let i = 0; i < files.length; i++) {
+      const item = files[i];
+      const dataUrl = String(item?.dataUrl || '');
+      const match = dataUrl.match(/^data:image\/([a-zA-Z0-9+]+);base64,(.+)$/);
+      if (!match) continue;
+
+      let publicUrl = dataUrl;
+      // On non-Vercel environments, also write file to /uploads for clean URLs
+      if (!process.env.VERCEL) {
+        try {
+          const ext = match[1] === 'png' ? 'png' : 'jpg';
+          const base64Data = match[2];
+          const fileName = `couple-photo-${Date.now()}-${i + 1}.${ext}`;
+          const filePath = path.join(uploadsDir, fileName);
+          fs.writeFileSync(filePath, Buffer.from(base64Data, 'base64'));
+          publicUrl = `/uploads/${fileName}`;
+        } catch {
+          publicUrl = dataUrl;
+        }
+      }
+
+      savedPhotos.push({
+        id: `gal-custom-${Date.now()}-${i + 1}`,
+        url: publicUrl,
+        captionKm:
+          item.captionKm ||
+          `ខេង សីលា និង សុឹង ផាណេត — រូបភាពអនុស្សាវរីយ៍ទី ${i + 1}`,
+        captionEn:
+          item.captionEn ||
+          `Kheng Sila & Sueng Phanet — Portrait ${i + 1}`,
+        aspectRatio: '3:4' as const,
+      });
+    }
+
+    if (savedPhotos.length === 0) {
+      res.status(400).json({ ok: false, error: 'Could not decode uploaded images.' });
+      return;
+    }
+
+    if (setFirstAsHero !== false) {
+      db.WeddingSettings.heroPhotoUrl = savedPhotos[0].url;
+    }
+    db.WeddingSettings.galleryPhotos = savedPhotos;
+    db.WeddingSettings.updatedAt = new Date().toISOString();
+
+    appendLog(
+      db,
+      'UPLOAD_COUPLE_PHOTOS',
+      'admin',
+      'SUCCESS',
+      `Updated ${savedPhotos.length} couple photos in Hero & Gallery.`
+    );
+    saveDb(db);
+
+    const secrets = loadRuntimeSecrets();
+    if (secrets.gasWebAppUrl) {
+      await callGoogleAppsScript('updateWeddingSettings', { settings: db.WeddingSettings });
+    }
+
+    res.json({
+      ok: true,
+      settings: db.WeddingSettings,
+    });
+  } catch (err: any) {
+    res.status(500).json({ ok: false, error: err?.message || 'Upload failed.' });
+  }
+});
+
+// ============================================================================
+// ADMIN AUTHENTICATION & SETUP ENDPOINTS
+// ============================================================================
+
+app.get('/api/admin/status', (_req: Request, res: Response) => {
+  const db = loadDb();
+  const secrets = loadRuntimeSecrets();
+  res.json({
+    ok: true,
+    integration: getIntegrationStatus(db),
+    needsInitialAdminSetup: db.Admins.length === 0 && !secrets.gasWebAppUrl,
+  });
+});
+
+app.post('/api/admin/bootstrap', async (req: Request, res: Response) => {
+  const db = loadDb();
+  if (db.Admins.length > 0) {
+    res.status(403).json({
+      ok: false,
+      error: 'Admin account is already configured. Please sign in with your credentials.',
+    });
+    return;
+  }
+
+  const username = String(req.body?.username || '').trim();
+  const password = String(req.body?.password || '');
+
+  if (!username || password.length < 6) {
+    res.status(400).json({
+      ok: false,
+      error: 'Username is required and password must be at least 6 characters.',
+    });
+    return;
+  }
+
+  const salt = crypto.randomBytes(16).toString('hex');
+  const passwordHash = hashPassword(password, salt);
+
+  const newAdmin: AdminAccount = {
+    adminId: 'ADM-01',
+    username,
+    passwordSalt: salt,
+    passwordHash,
+    createdAt: new Date().toISOString(),
+  };
+
+  db.Admins.push(newAdmin);
+  appendLog(
+    db,
+    'ADMIN_BOOTSTRAP',
+    username,
+    'SUCCESS',
+    'Created primary Admin account in Admins table.'
+  );
+  saveDb(db);
+
+  const secrets = loadRuntimeSecrets();
+  if (secrets.gasWebAppUrl) {
+    const gasPasswordHash = crypto.createHash('sha256').update(password).digest('hex');
+    await callGoogleAppsScript('adminLogin', { username, passwordHash: gasPasswordHash });
+  }
+
+  const sessionToken = createStatelessAdminToken(username);
+
+  res.json({
+    ok: true,
+    sessionToken,
+    username,
+    integration: getIntegrationStatus(db),
+  });
+});
+
+app.post('/api/admin/login', async (req: Request, res: Response) => {
+  const db = loadDb();
+  const secrets = loadRuntimeSecrets();
+  const username = String(req.body?.username || '').trim();
+  const password = String(req.body?.password || '');
+
+  // If Google Apps Script is configured, also allow verifying against GAS Admins sheet
+  if (secrets.gasWebAppUrl) {
+    const gasPasswordHash = crypto.createHash('sha256').update(password).digest('hex');
+    const gasLogin = await callGoogleAppsScript('adminLogin', {
+      username,
+      passwordHash: gasPasswordHash,
+    });
+    if (gasLogin.ok) {
+      const sessionToken = createStatelessAdminToken(username);
+      appendLog(db, 'ADMIN_LOGIN', username, 'SUCCESS', 'Admin authenticated via Google Sheets.');
+      res.json({
+        ok: true,
+        sessionToken,
+        username,
+        integration: getIntegrationStatus(db),
+      });
+      return;
+    }
+  }
+
+  if (db.Admins.length === 0) {
+    res.status(400).json({
+      ok: false,
+      needsInitialAdminSetup: true,
+      error: 'No admin account has been initialized yet. Please complete Initial Admin Setup first.',
+    });
+    return;
+  }
+
+  const admin = db.Admins.find((a) => a.username.toLowerCase() === username.toLowerCase());
+  if (!admin) {
+    appendLog(
+      db,
+      'ADMIN_LOGIN_FAILED',
+      username || 'unknown',
+      'WARNING',
+      'Invalid username attempt'
+    );
+    res.status(401).json({ ok: false, error: 'Invalid username or password.' });
+    return;
+  }
+
+  const computedHash = hashPassword(password, admin.passwordSalt);
+  const valid = crypto.timingSafeEqual(
+    Buffer.from(computedHash, 'hex'),
+    Buffer.from(admin.passwordHash, 'hex')
+  );
+
+  if (!valid) {
+    appendLog(db, 'ADMIN_LOGIN_FAILED', username, 'WARNING', 'Invalid password attempt');
+    res.status(401).json({ ok: false, error: 'Invalid username or password.' });
+    return;
+  }
+
+  const sessionToken = createStatelessAdminToken(admin.username);
+  appendLog(db, 'ADMIN_LOGIN', admin.username, 'SUCCESS', 'Admin logged in successfully.');
+
+  res.json({
+    ok: true,
+    sessionToken,
+    username: admin.username,
+    integration: getIntegrationStatus(db),
+  });
+});
+
+app.get('/api/admin/session', requireAdminAuth, (req: Request, res: Response) => {
+  const db = loadDb();
+  res.json({
+    ok: true,
+    username: (req as any).adminUser,
+    integration: getIntegrationStatus(db),
+  });
+});
+
+app.post('/api/admin/logout', requireAdminAuth, (req: Request, res: Response) => {
+  const authHeader = req.headers.authorization || '';
+  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  if (token) activeSessions.delete(token);
+  res.json({ ok: true });
+});
+
+// ============================================================================
+// PROTECTED ADMIN DASHBOARD & MANAGEMENT ENDPOINTS
+// ============================================================================
+
+app.get('/api/admin/dashboard', requireAdminAuth, async (_req: Request, res: Response) => {
+  const db = loadDb();
+  const secrets = loadRuntimeSecrets();
+
+  if (secrets.gasWebAppUrl) {
+    const gasRes = await callGoogleAppsScript('getAdminDashboardStats');
+    if (gasRes.ok && gasRes.data) {
+      if (Array.isArray(gasRes.data.guests) && gasRes.data.guests.length > 0) {
+        db.Guests = gasRes.data.guests;
+      }
+      if (Array.isArray(gasRes.data.rsvps) && gasRes.data.rsvps.length > 0) {
+        db.RSVP = gasRes.data.rsvps;
+      }
+      if (Array.isArray(gasRes.data.wishes) && gasRes.data.wishes.length > 0) {
+        db.WeddingWishes = gasRes.data.wishes;
+      }
+      saveDb(db);
+    }
+  }
+
+  res.json({
+    ok: true,
+    statistics: computeStatistics(db),
+    settings: db.WeddingSettings,
+    guests: db.Guests,
+    invitations: db.Invitations,
+    rsvps: db.RSVP,
+    wishes: db.WeddingWishes,
+    logs: db.ActivityLogs,
+    integration: getIntegrationStatus(db),
+  });
+});
+
+app.post('/api/admin/guests', requireAdminAuth, async (req: Request, res: Response) => {
+  const { khmerName, englishName, phoneNumber, category, allowedAttendees, customSlug } =
+    req.body || {};
+  const cleanKm = String(khmerName || '').trim();
+  const cleanEn = String(englishName || '').trim();
+
+  if (!cleanKm && !cleanEn) {
+    res.status(400).json({
+      ok: false,
+      error: 'Please provide at least the Khmer name or English name of the guest.',
+    });
+    return;
+  }
+
+  const db = loadDb();
+  const baseSlug = createSlug(customSlug || cleanEn || cleanKm);
+  let slug = baseSlug;
+  let counter = 2;
+  while (db.Guests.some((g) => g.slug.toLowerCase() === slug.toLowerCase())) {
+    slug = `${baseSlug}-${counter++}`;
+  }
+
+  const guestId = `GST-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+  const invitationToken = crypto.randomBytes(16).toString('hex');
+  const nowIso = new Date().toISOString();
+
+  const newGuest: GuestRecord = {
+    guestId,
+    khmerName: cleanKm,
+    englishName: cleanEn,
+    slug,
+    invitationToken,
+    phoneNumber: String(phoneNumber || '').trim(),
+    category: category || 'Friends',
+    allowedAttendees: Math.max(1, Math.min(20, Number(allowedAttendees || 2))),
+    invitationStatus: 'Created',
+    rsvpStatus: 'Pending',
+    confirmedAttendees: 0,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  };
+
+  const newInvitation: InvitationRecord = {
+    invitationId: `INV-${guestId}`,
+    guestId,
+    slug,
+    invitationToken,
+    personalizedUrl: `/invitation/${slug}`,
+    status: 'Created',
+    openedAt: '',
+    sentAt: '',
+    createdAt: nowIso,
+  };
+
+  db.Guests.unshift(newGuest);
+  db.Invitations.unshift(newInvitation);
+  appendLog(
+    db,
+    'CREATE_GUEST',
+    (req as any).adminUser,
+    'SUCCESS',
+    `Created guest ${cleanKm || cleanEn} (${guestId}) with slug /invitation/${slug}`
+  );
+  saveDb(db);
+
+  const secrets = loadRuntimeSecrets();
+  if (secrets.gasWebAppUrl) {
+    await callGoogleAppsScript('createGuest', { guest: newGuest });
+  }
+
+  res.json({
+    ok: true,
+    guest: newGuest,
+    statistics: computeStatistics(db),
+  });
+});
+
+app.put('/api/admin/guests/:guestId', requireAdminAuth, async (req: Request, res: Response) => {
+  const { guestId } = req.params;
+  const db = loadDb();
+  const guest = db.Guests.find((g) => g.guestId === guestId);
+
+  if (!guest) {
+    res.status(404).json({ ok: false, error: 'Guest not found.' });
+    return;
+  }
+
+  const {
+    khmerName,
+    englishName,
+    slug,
+    phoneNumber,
+    category,
+    allowedAttendees,
+    invitationStatus,
+    rsvpStatus,
+    confirmedAttendees,
+  } = req.body || {};
+
+  if (khmerName !== undefined) guest.khmerName = String(khmerName).trim();
+  if (englishName !== undefined) guest.englishName = String(englishName).trim();
+  if (slug !== undefined && String(slug).trim()) {
+    const nextSlug = createSlug(String(slug));
+    const conflict = db.Guests.some(
+      (g) => g.guestId !== guestId && g.slug.toLowerCase() === nextSlug.toLowerCase()
+    );
+    if (conflict) {
+      res.status(400).json({
+        ok: false,
+        error: 'That invitation slug is already in use by another guest.',
+      });
+      return;
+    }
+    guest.slug = nextSlug;
+  }
+  if (phoneNumber !== undefined) guest.phoneNumber = String(phoneNumber).trim();
+  if (category !== undefined) guest.category = category;
+  if (allowedAttendees !== undefined) {
+    guest.allowedAttendees = Math.max(1, Math.min(20, Number(allowedAttendees || 1)));
+  }
+  if (invitationStatus !== undefined) guest.invitationStatus = invitationStatus;
+  if (rsvpStatus !== undefined) guest.rsvpStatus = rsvpStatus;
+  if (confirmedAttendees !== undefined) guest.confirmedAttendees = Number(confirmedAttendees || 0);
+  guest.updatedAt = new Date().toISOString();
+
+  appendLog(
+    db,
+    'UPDATE_GUEST',
+    (req as any).adminUser,
+    'SUCCESS',
+    `Updated guest ${guest.khmerName || guest.englishName} (${guest.guestId})`
+  );
+  saveDb(db);
+
+  const secrets = loadRuntimeSecrets();
+  if (secrets.gasWebAppUrl) {
+    await callGoogleAppsScript('updateGuest', { guest });
+  }
+
+  res.json({
+    ok: true,
+    guest,
+    statistics: computeStatistics(db),
+  });
+});
+
+app.post(
+  '/api/admin/guests/:guestId/regenerate-token',
+  requireAdminAuth,
+  async (req: Request, res: Response) => {
+    const { guestId } = req.params;
+    const db = loadDb();
+    const guest = db.Guests.find((g) => g.guestId === guestId);
+
+    if (!guest) {
+      res.status(404).json({ ok: false, error: 'Guest not found.' });
+      return;
+    }
+
+    const newToken = crypto.randomBytes(16).toString('hex');
+    guest.invitationToken = newToken;
+    guest.updatedAt = new Date().toISOString();
+
+    const inv = db.Invitations.find((i) => i.guestId === guestId);
+    if (inv) inv.invitationToken = newToken;
+
+    appendLog(
+      db,
+      'REGENERATE_TOKEN',
+      (req as any).adminUser,
+      'SUCCESS',
+      `Regenerated secure invitation token for ${guest.khmerName || guest.englishName}`
+    );
+    saveDb(db);
+
+    const secrets = loadRuntimeSecrets();
+    if (secrets.gasWebAppUrl) {
+      await callGoogleAppsScript('generateInvitationToken', { guestId, newToken });
+    }
+
+    res.json({ ok: true, guest });
+  }
+);
+
+app.delete('/api/admin/guests/:guestId', requireAdminAuth, async (req: Request, res: Response) => {
+  const { guestId } = req.params;
+  const db = loadDb();
+  const index = db.Guests.findIndex((g) => g.guestId === guestId);
+
+  if (index === -1) {
+    res.status(404).json({ ok: false, error: 'Guest not found.' });
+    return;
+  }
+
+  const removed = db.Guests.splice(index, 1)[0];
+  db.Invitations = db.Invitations.filter((i) => i.guestId !== guestId);
+  db.RSVP = db.RSVP.filter((r) => r.guestId !== guestId);
+
+  appendLog(
+    db,
+    'DELETE_GUEST',
+    (req as any).adminUser,
+    'SUCCESS',
+    `Deleted guest ${removed.khmerName || removed.englishName} (${guestId})`
+  );
+  saveDb(db);
+
+  const secrets = loadRuntimeSecrets();
+  if (secrets.gasWebAppUrl) {
+    await callGoogleAppsScript('deleteGuest', { guestId });
+  }
+
+  res.json({ ok: true, statistics: computeStatistics(db) });
+});
+
+app.post(
+  '/api/admin/wishes/:wishId/moderate',
+  requireAdminAuth,
+  async (req: Request, res: Response) => {
+    const { wishId } = req.params;
+    const { action } = req.body || {};
+    const db = loadDb();
+
+    const index = db.WeddingWishes.findIndex((w) => w.wishId === wishId);
+    if (index === -1) {
+      res.status(404).json({ ok: false, error: 'Wedding wish not found.' });
+      return;
+    }
+
+    if (action === 'Delete') {
+      const removed = db.WeddingWishes.splice(index, 1)[0];
+      appendLog(
+        db,
+        'DELETE_WISH',
+        (req as any).adminUser,
+        'SUCCESS',
+        `Deleted wish ${wishId} from ${removed.guestName}`
+      );
+    } else if (action === 'Approved' || action === 'Hidden') {
+      db.WeddingWishes[index].status = action;
+      appendLog(
+        db,
+        'MODERATE_WISH',
+        (req as any).adminUser,
+        'SUCCESS',
+        `Marked wish ${wishId} as ${action}`
+      );
+    } else {
+      res.status(400).json({ ok: false, error: 'Invalid moderation action.' });
+      return;
+    }
+
+    saveDb(db);
+
+    const secrets = loadRuntimeSecrets();
+    if (secrets.gasWebAppUrl) {
+      await callGoogleAppsScript('moderateWeddingWish', { wishId, moderationAction: action });
+    }
+
+    res.json({
+      ok: true,
+      wishes: db.WeddingWishes,
+      statistics: computeStatistics(db),
+    });
+  }
+);
+
+app.put('/api/admin/settings', requireAdminAuth, async (req: Request, res: Response) => {
+  const db = loadDb();
+  const incoming = req.body?.settings || {};
+
+  db.WeddingSettings = {
+    ...db.WeddingSettings,
+    ...incoming,
+    updatedAt: new Date().toISOString(),
+  };
+
+  appendLog(
+    db,
+    'UPDATE_WEDDING_SETTINGS',
+    (req as any).adminUser,
+    'SUCCESS',
+    'Updated wedding settings & content.'
+  );
+  saveDb(db);
+
+  const secrets = loadRuntimeSecrets();
+  if (secrets.gasWebAppUrl) {
+    await callGoogleAppsScript('updateWeddingSettings', { settings: db.WeddingSettings });
+  }
+
+  res.json({
+    ok: true,
+    settings: db.WeddingSettings,
+    integration: getIntegrationStatus(db),
+  });
+});
+
+app.post('/api/admin/integration', requireAdminAuth, async (req: Request, res: Response) => {
+  const db = loadDb();
+  const secrets = loadRuntimeSecrets();
+  const {
+    gasWebAppUrl,
+    gasApiSecret,
+    telegramBotToken,
+    telegramChatId,
+    telegramNotificationsEnabled,
+  } = req.body || {};
+
+  if (typeof gasWebAppUrl === 'string') {
+    secrets.gasWebAppUrl = gasWebAppUrl.trim();
+  }
+  if (typeof gasApiSecret === 'string') {
+    secrets.gasApiSecret = gasApiSecret.trim();
+  }
+  if (typeof telegramBotToken === 'string' && telegramBotToken.trim() !== '') {
+    secrets.telegramBotToken = telegramBotToken.trim();
+  }
+  if (typeof telegramChatId === 'string') {
+    secrets.telegramChatId = telegramChatId.trim();
+  }
+  if (typeof telegramNotificationsEnabled === 'boolean') {
+    db.WeddingSettings.telegramNotificationsEnabled = telegramNotificationsEnabled;
+    saveDb(db);
+  }
+
+  saveRuntimeSecrets(secrets);
+
+  let gasVerificationResult = null;
+  if (secrets.gasWebAppUrl) {
+    const pingRes = await callGoogleAppsScript('ping');
+    gasVerificationResult = pingRes;
+
+    if (pingRes.ok && (telegramBotToken || telegramChatId)) {
+      await callGoogleAppsScript('configureTelegramProperties', {
+        botToken: secrets.telegramBotToken || undefined,
+        chatId: secrets.telegramChatId || undefined,
+      });
+    }
+  } else {
+    secrets.gasConnected = false;
+    secrets.gasLastError = null;
+    saveRuntimeSecrets(secrets);
+  }
+
+  appendLog(
+    db,
+    'UPDATE_INTEGRATION_CONFIG',
+    (req as any).adminUser,
+    secrets.gasWebAppUrl && !gasVerificationResult?.ok ? 'WARNING' : 'SUCCESS',
+    secrets.gasWebAppUrl
+      ? gasVerificationResult?.ok
+        ? 'Verified connection to Google Apps Script Web App.'
+        : `Saved GAS URL, but verification returned: ${gasVerificationResult?.error}`
+      : 'Updated integration settings.'
+  );
+
+  res.json({
+    ok: true,
+    integration: getIntegrationStatus(db),
+    gasVerificationResult,
+    logs: db.ActivityLogs,
+  });
+});
+
+app.post('/api/admin/telegram/test', requireAdminAuth, async (_req: Request, res: Response) => {
+  const db = loadDb();
+  const formattedTime = formatPhnomPenhTime();
+  const testMessage = [
+    '🔔 TELEGRAM NOTIFICATION TEST',
+    '',
+    `👰‍♀️🤵‍♂️ ${db.WeddingSettings.groomNameKm} & ${db.WeddingSettings.brideNameKm}`,
+    `📌 Event: ${db.WeddingSettings.coupleNameEn}`,
+    `📅 Date: ${db.WeddingSettings.weddingDateDisplayEn} (${db.WeddingSettings.weddingTimeDisplayEn})`,
+    `🕒 Time: ${formattedTime}`,
+    '✅ Your wedding website Telegram Bot integration is working properly!',
+  ].join('\n');
+
+  const result = await dispatchTelegramMessage(db, testMessage, true);
+
+  res.json({
+    ok: result.ok,
+    error: result.error,
+    logs: db.ActivityLogs,
+    integration: getIntegrationStatus(db),
+  });
+});
+
+// ============================================================================
+// STANDALONE DEV / CONTAINER SERVER (Skipped when imported as Vercel Function)
+// ============================================================================
+async function startStandaloneServer() {
+  const PORT = Number(process.env.PORT || 3000);
+
+  if (process.env.NODE_ENV !== 'production') {
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distPath = path.join(process.cwd(), 'dist');
+    app.use(express.static(distPath));
+    app.get('*', (_req: Request, res: Response) => {
+      res.sendFile(path.join(distPath, 'index.html'));
+    });
+  }
+
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Khmer Luxury Wedding Server running on http://0.0.0.0:${PORT}`);
+  });
+}
+
+if (!process.env.VERCEL) {
+  startStandaloneServer();
+}
+
+export default app;
