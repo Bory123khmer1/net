@@ -1,19 +1,14 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { useParams, useSearchParams } from 'react-router-dom';
 import {
   Calendar,
   CheckCircle2,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
   ExternalLink,
   Heart,
-  ImagePlus,
   MapPin,
-  Music,
-  Pause,
-  Play,
   Send,
   Sparkles,
   Users,
@@ -80,12 +75,10 @@ export function WeddingInvitationPage() {
   const [invitationError, setInvitationError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // Envelope, Audio & Auto-Scroll state
+  // Envelope, Auto-Scroll & Language state
   const [envelopeOpened, setEnvelopeOpened] = useState(false);
-  const [isMusicPlaying, setIsMusicPlaying] = useState(false);
-  const [isAutoScrolling, setIsAutoScrolling] = useState(false);
+  const [autoScrollActive, setAutoScrollActive] = useState(false);
   const [lang, setLang] = useState<Language>('km');
-  const scrollAccumulatorRef = useRef<number>(0);
 
   // Countdown state
   const [countdown, setCountdown] = useState<CountdownState>(() =>
@@ -111,111 +104,8 @@ export function WeddingInvitationPage() {
     text: string;
   } | null>(null);
 
-  // Lightbox index & upload state
+  // Lightbox index state
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
-  const [uploadingPhotos, setUploadingPhotos] = useState(false);
-
-  const compressFileToDataUrl = (file: File): Promise<string> =>
-    new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        const img = new Image();
-        img.onload = () => {
-          const maxDim = 1400;
-          let { width, height } = img;
-          if (width > maxDim || height > maxDim) {
-            if (width > height) {
-              height = Math.round((height * maxDim) / width);
-              width = maxDim;
-            } else {
-              width = Math.round((width * maxDim) / height);
-              height = maxDim;
-            }
-          }
-          const canvas = document.createElement('canvas');
-          canvas.width = width;
-          canvas.height = height;
-          const ctx = canvas.getContext('2d');
-          if (!ctx) {
-            resolve(String(reader.result));
-            return;
-          }
-          ctx.drawImage(img, 0, 0, width, height);
-          resolve(canvas.toDataURL('image/jpeg', 0.86));
-        };
-        img.onerror = reject;
-        img.src = String(reader.result);
-      };
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
-    });
-
-  const handleUploadCouplePhotos = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const fileList = e.target.files;
-    if (!fileList || fileList.length === 0) return;
-    setUploadingPhotos(true);
-    try {
-      const defaultCaptions = [
-        {
-          km: 'ខេង សីលា និង សុឹង ផាណេត — សម្លៀកបំពាក់ប្រពៃណីខ្មែរនៅមុខប្រាសាទអង្គរវត្ត',
-          en: 'Kheng Sila & Sueng Phanet — Traditional Khmer Attire at Angkor Wat Sunrise',
-        },
-        {
-          km: 'ពិធីកាន់พานផ្កាស្លា និងកម្រងផ្កាម្លិះប្រពៃណីខ្មែរ',
-          en: 'Traditional Khmer Pka Sla Phan & Jasmine Garland Portrait',
-        },
-        {
-          km: 'សិរីសួស្តីអាពាហ៍ពិពាហ៍ — ឈុតប្រពៃណីខ្មែរកាន់ឆ័ត្រមង្គល និងพานផ្កាស្លា',
-          en: 'Royal Khmer Ceremonial Umbrella & Pka Sla Blessing',
-        },
-        {
-          km: 'ខេង សីលា និង សុឹង ផាណេត — ឯកសណ្ឋានកងយោធពលខេមរភូមិន្ទ និងគ្រូបង្រៀន',
-          en: 'Kheng Sila & Sueng Phanet — Military & Teacher Uniform Portrait with Bouquet',
-        },
-        {
-          km: 'ស្នាមញញឹមនៃក្តីស្រឡាញ់ — អ្នកគ្រូបង្រៀន និងនាយទាហាន',
-          en: 'A Shared Devotion to Duty & Education',
-        },
-        {
-          km: 'អនុស្សាវរីយ៍នៅសួនច្បាររាជធានីភ្នំពេញ — ថ្ងៃទី០៤ ខែធ្នូ ឆ្នាំ២០២៦',
-          en: 'Commemorative Portrait in Phnom Penh Park Plaza',
-        },
-      ];
-
-      const filesPayload = [];
-      for (let i = 0; i < fileList.length; i++) {
-        const dataUrl = await compressFileToDataUrl(fileList[i]);
-        const cap = defaultCaptions[i % defaultCaptions.length];
-        filesPayload.push({
-          dataUrl,
-          captionKm: cap.km,
-          captionEn: cap.en,
-        });
-      }
-
-      const res = await fetch('/api/public/upload-couple-photos', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ files: filesPayload, setFirstAsHero: true }),
-      });
-      const data = await res.json();
-      if (res.ok && data.ok && data.settings) {
-        setSettings(data.settings);
-      }
-    } catch {
-      // Ignore upload error
-    } finally {
-      setUploadingPhotos(false);
-      e.target.value = '';
-    }
-  };
-
-  useEffect(() => {
-    const unsubscribe = weddingAudio.subscribe((playing) => {
-      setIsMusicPlaying(playing);
-    });
-    return unsubscribe;
-  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -285,76 +175,86 @@ export function WeddingInvitationPage() {
     return () => window.clearInterval(timer);
   }, [settings?.weddingDateISO]);
 
-  // Smooth Automatic Downward Scroll Engine ("ពេលចុចបើក auto អូសចុះក្រោម")
+  // Smooth automatic downward scroll after opening envelope (pauses during touch or form typing)
   useEffect(() => {
-    if (!envelopeOpened || !isAutoScrolling || lightboxIndex !== null) {
-      return;
-    }
+    if (!envelopeOpened || !autoScrollActive || lightboxIndex !== null) return;
 
-    let rafId = 0;
-    let lastTimestamp = performance.now();
+    let rafId: number;
+    let lastTime = performance.now();
+    let subPixelAccumulator = 0;
+    let userPausedUntil = 0;
+    let isInputFocused = false;
+    const SCROLL_SPEED_PX_PER_SEC = 42; // Gentle, readable luxury scroll speed
 
-    const stepScroll = (now: number) => {
-      const dt = Math.min(50, now - lastTimestamp);
-      lastTimestamp = now;
+    const checkFocus = () => {
+      const el = document.activeElement;
+      if (!el) {
+        isInputFocused = false;
+        return;
+      }
+      const tag = el.tagName.toLowerCase();
+      isInputFocused = tag === 'input' || tag === 'textarea' || tag === 'select';
+    };
 
-      // ~52 pixels per second smooth cinematic reading speed
-      scrollAccumulatorRef.current += (dt / 1000) * 52;
-      if (scrollAccumulatorRef.current >= 1) {
-        const pxToScroll = Math.floor(scrollAccumulatorRef.current);
-        scrollAccumulatorRef.current -= pxToScroll;
+    const pauseTemporarily = () => {
+      userPausedUntil = performance.now() + 2800;
+    };
 
-        const maxScrollTop =
+    const step = (now: number) => {
+      const dt = Math.min((now - lastTime) / 1000, 0.1);
+      lastTime = now;
+
+      if (!isInputFocused && now >= userPausedUntil) {
+        const maxScroll =
           document.documentElement.scrollHeight - window.innerHeight;
-        if (window.scrollY >= maxScrollTop - 2) {
-          setIsAutoScrolling(false);
+        if (window.scrollY >= maxScroll - 2) {
+          setAutoScrollActive(false);
           return;
         }
-        window.scrollBy(0, pxToScroll);
+
+        subPixelAccumulator += SCROLL_SPEED_PX_PER_SEC * dt;
+        if (subPixelAccumulator >= 1) {
+          const wholePixels = Math.floor(subPixelAccumulator);
+          subPixelAccumulator -= wholePixels;
+          window.scrollBy(0, wholePixels);
+        }
       }
 
-      rafId = window.requestAnimationFrame(stepScroll);
+      rafId = window.requestAnimationFrame(step);
     };
 
-    const stopOnUserInteraction = () => {
-      setIsAutoScrolling(false);
-    };
+    window.addEventListener('touchstart', pauseTemporarily, { passive: true });
+    window.addEventListener('touchmove', pauseTemporarily, { passive: true });
+    window.addEventListener('wheel', pauseTemporarily, { passive: true });
+    window.addEventListener('focusin', checkFocus);
+    window.addEventListener('focusout', checkFocus);
 
-    window.addEventListener('wheel', stopOnUserInteraction, { passive: true });
-    window.addEventListener('touchstart', stopOnUserInteraction, { passive: true });
-    window.addEventListener('keydown', stopOnUserInteraction, { passive: true });
-
-    rafId = window.requestAnimationFrame(stepScroll);
+    rafId = window.requestAnimationFrame(step);
 
     return () => {
       window.cancelAnimationFrame(rafId);
-      window.removeEventListener('wheel', stopOnUserInteraction);
-      window.removeEventListener('touchstart', stopOnUserInteraction);
-      window.removeEventListener('keydown', stopOnUserInteraction);
+      window.removeEventListener('touchstart', pauseTemporarily);
+      window.removeEventListener('touchmove', pauseTemporarily);
+      window.removeEventListener('wheel', pauseTemporarily);
+      window.removeEventListener('focusin', checkFocus);
+      window.removeEventListener('focusout', checkFocus);
     };
-  }, [envelopeOpened, isAutoScrolling, lightboxIndex]);
+  }, [envelopeOpened, autoScrollActive, lightboxIndex]);
 
   const handleOpenEnvelope = async (startMusic: boolean) => {
     setEnvelopeOpened(true);
-    // Start smooth automatic downward scrolling immediately upon opening the envelope
-    setIsAutoScrolling(true);
     if (startMusic) {
       await weddingAudio.play();
     }
-  };
-
-  const handleToggleMusic = async () => {
-    await weddingAudio.toggle();
-  };
-
-  const handleToggleAutoScroll = () => {
-    setIsAutoScrolling((prev) => !prev);
+    // Start automatic downward scrolling right after the envelope opening animation completes
+    window.setTimeout(() => {
+      setAutoScrollActive(true);
+    }, 600);
   };
 
   const handleSubmitRsvp = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!guestInvitation) return;
-    setIsAutoScrolling(false);
     setRsvpSubmitting(true);
     setRsvpFeedback(null);
 
@@ -408,7 +308,6 @@ export function WeddingInvitationPage() {
   const handleSubmitWish = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!wishName.trim() || !wishMessage.trim()) return;
-    setIsAutoScrolling(false);
     setWishSubmitting(true);
     setWishFeedback(null);
 
@@ -509,14 +408,6 @@ export function WeddingInvitationPage() {
 
   return (
     <div className="min-h-screen bg-[#ECE5D8] text-[#2A2118] relative selection:bg-[#B88928]/20">
-      {/* Ambient Desktop Background Texture (framing the centered Sarserei column) */}
-      <div
-        className="pointer-events-none fixed inset-0 z-0 opacity-20 bg-cover bg-center blur-xl"
-        style={{
-          backgroundImage: `url('/assets/aistudio/photo_2026-11-09_08-13-36_2b83ccd5.jpg')`,
-        }}
-      />
-
       {/* Animated 3D Physical Envelope Opening Experience */}
       <EnvelopeOpening
         settings={settings}
@@ -525,144 +416,93 @@ export function WeddingInvitationPage() {
         onOpenInvitation={handleOpenEnvelope}
       />
 
-      {/* Floating Sarserei-Style Glass Controls (Top Right: Language Toggle) */}
-      <div className="fixed right-3 top-3 z-40 flex items-center gap-1.5 no-print">
-        <div className="glass-panel rounded-full p-1 flex items-center gap-1 shadow-sm">
-          <button
-            type="button"
-            onClick={() => setLang('km')}
-            className={`px-2.5 py-1 rounded-full text-xs font-khmer-body transition-all cursor-pointer ${
-              lang === 'km'
-                ? 'bg-foil text-white font-semibold shadow-2xs'
-                : 'text-[#5C4414] hover:text-[#2A2118]'
-            }`}
-          >
-            ខ្មែរ
-          </button>
-          <button
-            type="button"
-            onClick={() => setLang('en')}
-            className={`px-2.5 py-1 rounded-full text-xs font-ui transition-all cursor-pointer ${
-              lang === 'en'
-                ? 'bg-foil text-white font-semibold shadow-2xs'
-                : 'text-[#5C4414] hover:text-[#2A2118]'
-            }`}
-          >
-            EN
-          </button>
-        </div>
-      </div>
-
-      {/* Floating Bottom-Right Controls: Music Play/Pause + Auto-Scroll Down Toggle */}
-      {envelopeOpened && (
-        <div className="fixed right-3 bottom-4 z-40 flex flex-col items-end gap-2 no-print">
-          <button
-            type="button"
-            onClick={handleToggleAutoScroll}
-            title={
-              isAutoScrolling
-                ? 'ផ្អាកការអូសចុះក្រោមស្វ័យប្រវត្តិ · Pause Auto-Scroll'
-                : 'បន្តអូសចុះក្រោមស្វ័យប្រវត្តិ · Resume Auto-Scroll Down'
-            }
-            className={`glass-panel inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-xs font-khmer-body shadow-md transition-all cursor-pointer ${
-              isAutoScrolling
-                ? 'border-[#8B6514] text-[#87522C] font-semibold'
-                : 'text-[#5C4414] hover:text-[#2A2118]'
-            }`}
-          >
-            {isAutoScrolling ? (
-              <>
-                <ChevronDown className="w-3.5 h-3.5 text-[#8B6514] animate-bounce" />
-                <span>កំពុងអូសស្វ័យប្រវត្តិ · Auto-Scroll</span>
-              </>
-            ) : (
-              <>
-                <Play className="w-3.5 h-3.5 text-[#8B6514]" />
-                <span>អូសស្វ័យប្រវត្តិ · Auto-Scroll</span>
-              </>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={handleToggleMusic}
-            title={isMusicPlaying ? 'ផ្អាកភ្លេង · Pause Music' : 'បើកភ្លេង · Play Music'}
-            className="glass-panel inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-xs font-khmer-body text-[#5C4414] hover:text-[#2A2118] shadow-md transition-all cursor-pointer"
-          >
-            {isMusicPlaying ? (
-              <>
-                <Pause className="w-3.5 h-3.5 text-[#8B6514]" />
-                <span>កំពុងចាក់ភ្លេង · Music ON</span>
-              </>
-            ) : (
-              <>
-                <Music className="w-3.5 h-3.5 text-[#8B6514]" />
-                <span>ចាក់ភ្លេង · Play Song</span>
-              </>
-            )}
-          </button>
-        </div>
-      )}
-
       {/* SARSEREI-STYLE CENTERED CINEMATIC COLUMN (max-w-[36rem] / 576px) */}
       <main
         data-cine-col=""
-        className="relative z-10 mx-auto max-w-[36rem] min-h-screen bg-[#FAF6F0] shadow-[0_0_80px_rgba(42,33,24,0.16)] border-x border-[#B88928]/25 overflow-x-clip pb-20"
+        className="relative z-10 mx-auto max-w-[36rem] min-h-screen bg-[#FAF6F0] shadow-[0_0_50px_rgba(42,33,24,0.12)] border-x border-[#B88928]/25 overflow-x-clip pb-16"
       >
-        {/* Top Ornamental Header Ribbon inside the Column */}
-        <div className="sticky top-0 z-30 glass-panel border-b border-[#B88928]/20 px-4 py-2.5 flex items-center justify-between gap-2">
+        {/* Top Ornamental Header Ribbon inside the Column (Mobile-Friendly, Zero Text Clipping) */}
+        <div className="sticky top-0 z-30 glass-panel border-b border-[#B88928]/20 px-3 sm:px-4 py-2 flex items-center justify-between gap-2 no-print">
           <a
             href="#hero"
-            className="font-khmer-title text-xs sm:text-sm text-[#87522C] truncate"
+            className="font-khmer-title text-xs sm:text-sm text-[#87522C] shrink-0"
           >
             {settings.groomNameKm} &amp; {settings.brideNameKm}
           </a>
-          <nav className="flex items-center gap-3 text-[11px] sm:text-xs font-khmer-body text-[#6E5626] mr-20 sm:mr-24">
-            <a href="#invitation" className="hover:text-[#87522C] transition-colors">
-              {lang === 'km' ? 'លិខិតអញ្ជើញ' : 'Invite'}
-            </a>
-            <a href="#gallery" className="hover:text-[#87522C] transition-colors">
-              {lang === 'km' ? 'រូបភាព' : 'Gallery'}
-            </a>
-            <a href="#schedule" className="hover:text-[#87522C] transition-colors">
-              {lang === 'km' ? 'កម្មវិធី' : 'Schedule'}
-            </a>
-            <a href="#rsvp" className="hover:text-[#87522C] font-semibold transition-colors">
-              RSVP
-            </a>
-            <a href="#wishes" className="hover:text-[#87522C] transition-colors">
-              {lang === 'km' ? 'ជូនពរ' : 'Wishes'}
-            </a>
-          </nav>
+
+          <div className="flex items-center gap-2 sm:gap-3">
+            <nav className="hidden sm:flex items-center gap-3 text-xs font-khmer-body text-[#6E5626]">
+              <a href="#invitation" className="hover:text-[#87522C] transition-colors">
+                {lang === 'km' ? 'លិខិតអញ្ជើញ' : 'Invite'}
+              </a>
+              <a href="#gallery" className="hover:text-[#87522C] transition-colors">
+                {lang === 'km' ? 'រូបភាព' : 'Gallery'}
+              </a>
+              <a href="#schedule" className="hover:text-[#87522C] transition-colors">
+                {lang === 'km' ? 'កម្មវិធី' : 'Schedule'}
+              </a>
+              <a href="#rsvp" className="hover:text-[#87522C] font-semibold transition-colors">
+                RSVP
+              </a>
+              <a href="#wishes" className="hover:text-[#87522C] transition-colors">
+                {lang === 'km' ? 'ជូនពរ' : 'Wishes'}
+              </a>
+            </nav>
+
+            <div className="rounded-full bg-[#EFE6D5] p-0.5 flex items-center gap-0.5 border border-[#B88928]/25 shrink-0">
+              <button
+                type="button"
+                onClick={() => setLang('km')}
+                className={`px-2 py-0.5 rounded-full text-[11px] font-khmer-body transition-all cursor-pointer ${
+                  lang === 'km'
+                    ? 'bg-foil text-white font-semibold'
+                    : 'text-[#5C4414] hover:text-[#2A2118]'
+                }`}
+              >
+                ខ្មែរ
+              </button>
+              <button
+                type="button"
+                onClick={() => setLang('en')}
+                className={`px-2 py-0.5 rounded-full text-[11px] font-ui transition-all cursor-pointer ${
+                  lang === 'en'
+                    ? 'bg-foil text-white font-semibold'
+                    : 'text-[#5C4414] hover:text-[#2A2118]'
+                }`}
+              >
+                EN
+              </button>
+            </div>
+          </div>
         </div>
 
         {/* 1. CINEMATIC HERO COVER & PERSONALIZED SALUTATION */}
-        <section id="hero" className="relative px-4 pt-6 pb-8 text-center khmer-card-paper">
-          <div className="relative rounded-2xl border border-[#B88928]/35 bg-[#FAF6F0]/90 p-5 sm:p-7 shadow-card overflow-hidden">
-            <KhmerCornerOrnament className="pointer-events-none absolute top-2.5 left-2.5 w-12 h-12" />
-            <KhmerCornerOrnament className="pointer-events-none absolute top-2.5 right-2.5 w-12 h-12 scale-x-[-1]" />
-            <KhmerCornerOrnament className="pointer-events-none absolute bottom-2.5 left-2.5 w-12 h-12 scale-y-[-1]" />
-            <KhmerCornerOrnament className="pointer-events-none absolute bottom-2.5 right-2.5 w-12 h-12 scale-[-1]" />
+        <section id="hero" className="relative px-3.5 sm:px-4 pt-5 pb-7 text-center khmer-card-paper">
+          <div className="relative rounded-2xl border border-[#B88928]/35 bg-[#FAF6F0]/95 px-4 py-6 sm:p-7 shadow-card">
+            <KhmerCornerOrnament className="pointer-events-none absolute top-2.5 left-2.5 w-10 h-10 sm:w-12 sm:h-12" />
+            <KhmerCornerOrnament className="pointer-events-none absolute top-2.5 right-2.5 w-10 h-10 sm:w-12 sm:h-12 scale-x-[-1]" />
+            <KhmerCornerOrnament className="pointer-events-none absolute bottom-2.5 left-2.5 w-10 h-10 sm:w-12 sm:h-12 scale-y-[-1]" />
+            <KhmerCornerOrnament className="pointer-events-none absolute bottom-2.5 right-2.5 w-10 h-10 sm:w-12 sm:h-12 scale-[-1]" />
 
-            <KhmerRoyalCrest className="w-20 h-20 mx-auto mb-2" />
+            <KhmerRoyalCrest className="w-16 h-16 sm:w-20 sm:h-20 mx-auto mb-2" />
 
-            <p className="font-khmer-title text-lg sm:text-xl text-[#87522C]">
+            <p className="font-khmer-title text-base sm:text-xl text-[#87522C]">
               {settings.invitationTitleKm || 'សិរីមង្គលអាពាហ៍ពិពាហ៍'}
             </p>
-            <p className="font-en-display text-[11px] uppercase tracking-[0.26em] text-[#7A5C1D] mt-0.5">
+            <p className="font-en-display text-[11px] uppercase tracking-[0.22em] text-[#7A5C1D] mt-0.5">
               {settings.invitationTitleEn || 'The Wedding Celebration Of'}
             </p>
 
-            {/* Couple Names */}
-            <div className="my-5 space-y-1.5">
-              <h1 className="font-khmer-title text-2xl sm:text-4xl text-[#2A2118] leading-relaxed">
+            {/* Couple Names (Responsive wrap on narrow phones with zero vowel/subscript clipping) */}
+            <div className="my-4 sm:my-5 space-y-1">
+              <h1 className="font-khmer-title text-2xl sm:text-4xl text-[#2A2118] flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1">
                 <span className="gold-gradient-text">{settings.groomNameKm}</span>
-                <span className="mx-2.5 font-en-serif italic text-xl sm:text-2xl text-[#B88928]">
+                <span className="font-en-serif italic text-xl sm:text-2xl text-[#B88928]">
                   &amp;
                 </span>
                 <span className="gold-gradient-text">{settings.brideNameKm}</span>
               </h1>
-              <p className="font-en-display text-sm sm:text-base tracking-[0.22em] text-[#5C4414] font-semibold">
+              <p className="font-en-display text-xs sm:text-base tracking-[0.18em] text-[#5C4414] font-semibold">
                 {settings.coupleNameEn}
               </p>
             </div>
@@ -877,10 +717,7 @@ export function WeddingInvitationPage() {
                   >
                     <button
                       type="button"
-                      onClick={() => {
-                        setIsAutoScrolling(false);
-                        setLightboxIndex(idx);
-                      }}
+                      onClick={() => setLightboxIndex(idx)}
                       aria-label={`Open gallery photo ${idx + 1}`}
                       className="block w-full overflow-clip rounded-xl aspect-[4/5] border border-[#B88928]/35 shadow-sm group cursor-pointer bg-[#EFE6D5]"
                     >
@@ -902,10 +739,7 @@ export function WeddingInvitationPage() {
                     <button
                       type="button"
                       tabIndex={-1}
-                      onClick={() => {
-                        setIsAutoScrolling(false);
-                        setLightboxIndex(idx);
-                      }}
+                      onClick={() => setLightboxIndex(idx)}
                       className="block w-full overflow-clip rounded-xl aspect-[4/5] border border-[#B88928]/35 shadow-sm group cursor-pointer bg-[#EFE6D5]"
                     >
                       <ResilientImage
@@ -920,16 +754,13 @@ export function WeddingInvitationPage() {
             </div>
           </div>
 
-          {/* 2-Column Portrait Grid below Marquee so guests can also view all 6 photos at a glance */}
+          {/* 2-Column Portrait Grid below Marquee */}
           <div className="px-4 mt-4 grid grid-cols-2 gap-3">
             {galleryList.map((photo, idx) => (
               <button
                 key={`grid-${photo.id || idx}`}
                 type="button"
-                onClick={() => {
-                  setIsAutoScrolling(false);
-                  setLightboxIndex(idx);
-                }}
+                onClick={() => setLightboxIndex(idx)}
                 className="group relative overflow-hidden rounded-xl aspect-[4/5] border border-[#B88928]/30 bg-[#EFE6D5] shadow-xs cursor-pointer text-left"
               >
                 <ResilientImage
@@ -937,35 +768,13 @@ export function WeddingInvitationPage() {
                   alt={photo.captionEn || photo.captionKm}
                   className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500"
                 />
-                <div className="
-                  absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent p-2.5
-                ">
-                  <p className="font-khmer-body text-[11px] text-[#FAF6F0] line-clamp-1">
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent p-2.5">
+                  <p className="font-khmer-body text-[11px] text-[#FAF6F0]">
                     {photo.captionKm}
                   </p>
                 </div>
               </button>
             ))}
-          </div>
-
-          {/* 1-Click Multi-Photo Uploader Button */}
-          <div className="px-4 mt-4 flex justify-center no-print">
-            <label className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/85 hover:bg-white text-[#5C4414] border border-[#B88928]/35 text-xs font-khmer-body font-medium shadow-2xs transition-colors cursor-pointer">
-              <ImagePlus className="w-3.5 h-3.5 text-[#87522C]" />
-              <span>
-                {uploadingPhotos
-                  ? 'កំពុងបញ្ចូលរូបភាព... / Uploading...'
-                  : 'ប្តូរ ឬបញ្ចូលរូបភាពគូស្វាមីភរិយា · Upload Couple Photos'}
-              </span>
-              <input
-                type="file"
-                accept="image/*"
-                multiple
-                onChange={handleUploadCouplePhotos}
-                disabled={uploadingPhotos}
-                className="hidden"
-              />
-            </label>
           </div>
 
           {/* Sarserei-Style Full-Screen Lightbox Modal with Prev/Next Glass Buttons */}
@@ -1141,19 +950,8 @@ export function WeddingInvitationPage() {
             ) : (
               <div className="py-2 space-y-2.5">
                 <p className="font-khmer-body text-sm text-[#4A3B28]">
-                  ព័ត៌មានលម្អិតអំពីទីតាំងប្រារព្ធពិធី និងផែនទី Google Maps អាចកំណត់បាននៅក្នុងផ្នែកគ្រប់គ្រង (Admin Settings)។
+                  ព័ត៌មានលម្អិតអំពីទីតាំងប្រារព្ធពិធី និងផែនទី Google Maps អាចកំណត់បាននៅក្នុងផ្នែកគ្រប់គ្រង។
                 </p>
-                <p className="font-en-serif italic text-xs text-[#6E5626]">
-                  Venue name, address, and Google Maps link can be customized anytime in Admin Settings.
-                </p>
-                <div className="pt-1">
-                  <Link
-                    to="/admin"
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#FAF6F0] hover:bg-[#EFE6D5] text-[#5C4414] border border-[#B88928]/35 text-xs font-medium transition-colors"
-                  >
-                    <span>កំណត់ទីតាំងក្នុង Admin Settings · Configure Venue</span>
-                  </Link>
-                </div>
               </div>
             )}
           </div>
@@ -1281,7 +1079,6 @@ export function WeddingInvitationPage() {
                     <select
                       value={rsvpAttendees}
                       onChange={(e) => setRsvpAttendees(Number(e.target.value))}
-                      onFocus={() => setIsAutoScrolling(false)}
                       className="min-h-11 w-full rounded-lg border border-[#B88928]/35 bg-[#FAF6F0] px-3 py-2 text-sm text-[#2A2118] outline-none focus:ring-2 focus:ring-[#87522C]"
                     >
                       {Array.from(
@@ -1306,7 +1103,6 @@ export function WeddingInvitationPage() {
                     rows={3}
                     maxLength={500}
                     value={rsvpMessage}
-                    onFocus={() => setIsAutoScrolling(false)}
                     onChange={(e) => setRsvpMessage(e.target.value)}
                     placeholder="សរសេរសារខ្លីៗ..."
                     className="min-h-[88px] w-full rounded-lg border border-[#B88928]/35 bg-[#FAF6F0] px-3 py-2 text-sm font-khmer-body text-[#2A2118] outline-none focus:ring-2 focus:ring-[#87522C]"
@@ -1359,14 +1155,6 @@ export function WeddingInvitationPage() {
               <p className="font-en-serif italic text-xs text-[#6E5626]">
                 RSVPs are only open on the personal invitation link your hosts sent you.
               </p>
-              <div className="pt-2">
-                <Link
-                  to="/invitation/sok-dara"
-                  className="inline-flex items-center gap-1.5 text-xs font-khmer-body text-[#87522C] underline underline-offset-4 hover:text-[#5C4414]"
-                >
-                  <span>សាកល្បងបើកតំណភ្ញៀវគំរូ (ឧ. សុខ ដារ៉ា / Demo Guest Link)</span>
-                </Link>
-              </div>
             </div>
           )}
         </section>
@@ -1403,7 +1191,7 @@ export function WeddingInvitationPage() {
                         >
                           &ldquo;
                         </span>
-                        <span className="font-khmer-body italic text-[#2A2118]/90 max-w-xs truncate">
+                        <span className="font-khmer-body italic text-[#2A2118]/90 max-w-xs">
                           {w.message}
                         </span>
                         <span className="font-khmer-body text-xs text-[#87522C] font-semibold">
@@ -1430,7 +1218,6 @@ export function WeddingInvitationPage() {
                     type="text"
                     required
                     value={wishName}
-                    onFocus={() => setIsAutoScrolling(false)}
                     onChange={(e) => setWishName(e.target.value)}
                     placeholder="សរសេរឈ្មោះរបស់អ្នក..."
                     className="min-h-11 w-full rounded-lg border border-[#B88928]/35 bg-[#FAF6F0] px-3 py-1.5 text-sm font-khmer-body text-[#2A2118] outline-none focus:ring-2 focus:ring-[#87522C]"
@@ -1447,7 +1234,6 @@ export function WeddingInvitationPage() {
                     required
                     maxLength={1000}
                     value={wishMessage}
-                    onFocus={() => setIsAutoScrolling(false)}
                     onChange={(e) => setWishMessage(e.target.value)}
                     placeholder="សូមសរសេរសារជូនពររបស់អ្នក..."
                     className="min-h-[88px] w-full rounded-lg border border-[#B88928]/35 bg-[#FAF6F0] px-3 py-2 text-sm font-khmer-body text-[#2A2118] outline-none focus:ring-2 focus:ring-[#87522C]"
@@ -1498,7 +1284,7 @@ export function WeddingInvitationPage() {
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline justify-between gap-2">
-                        <span className="truncate text-sm font-medium text-[#2A2118] font-khmer-body">
+                        <span className="text-sm font-medium text-[#2A2118] font-khmer-body break-words">
                           {w.guestName}
                         </span>
                         <span className="shrink-0 text-[11px] text-[#7A6B58] tabular-nums">
@@ -1531,12 +1317,6 @@ export function WeddingInvitationPage() {
           <p className="text-xs text-[#6E5626] font-khmer-body mt-1">
             {settings.weddingDateDisplayKm} · {settings.weddingTimeDisplayKm}
           </p>
-
-          <div className="mt-5 pt-4 border-t border-[#B88928]/15 flex flex-wrap items-center justify-center gap-3 text-xs text-[#6E5626] no-print">
-            <Link to="/admin" className="hover:text-[#2A2118] underline underline-offset-4 font-khmer-body">
-              បញ្ចូលឈ្មោះភ្ញៀវ · Admin
-            </Link>
-          </div>
         </footer>
       </main>
     </div>

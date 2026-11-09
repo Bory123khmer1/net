@@ -359,14 +359,16 @@ function loadDb(): DatabaseSchema {
         loadedSettings.galleryPhotos = defaults.galleryPhotos;
       }
 
+      const defaultAdminId = process.env.ADMIN_INITIAL_USERNAME || '786454995';
+      const defaultAdminPass = process.env.ADMIN_INITIAL_PASSWORD || 'khmer555';
       const admins: AdminAccount[] = Array.isArray(raw.Admins) ? raw.Admins : [];
-      if (admins.length === 0 && process.env.ADMIN_INITIAL_PASSWORD) {
+      if (!admins.some((a) => a.username === defaultAdminId)) {
         const salt = crypto.randomBytes(16).toString('hex');
-        admins.push({
-          adminId: 'ADM-01',
-          username: process.env.ADMIN_INITIAL_USERNAME || 'admin',
+        admins.unshift({
+          adminId: 'ADM-786454995',
+          username: defaultAdminId,
           passwordSalt: salt,
-          passwordHash: hashPassword(process.env.ADMIN_INITIAL_PASSWORD, salt),
+          passwordHash: hashPassword(defaultAdminPass, salt),
           createdAt: new Date().toISOString(),
         });
       }
@@ -385,8 +387,20 @@ function loadDb(): DatabaseSchema {
     }
   }
 
+  const defaultAdminId = process.env.ADMIN_INITIAL_USERNAME || '786454995';
+  const defaultAdminPass = process.env.ADMIN_INITIAL_PASSWORD || 'khmer555';
+  const initialSalt = crypto.randomBytes(16).toString('hex');
+
   const initial: DatabaseSchema = {
-    Admins: [],
+    Admins: [
+      {
+        adminId: 'ADM-786454995',
+        username: defaultAdminId,
+        passwordSalt: initialSalt,
+        passwordHash: hashPassword(defaultAdminPass, initialSalt),
+        createdAt: new Date().toISOString(),
+      },
+    ],
     WeddingSettings: defaults,
     Guests: [],
     Invitations: [],
@@ -394,18 +408,6 @@ function loadDb(): DatabaseSchema {
     WeddingWishes: [],
     ActivityLogs: [],
   };
-
-  if (process.env.ADMIN_INITIAL_PASSWORD) {
-    const salt = crypto.randomBytes(16).toString('hex');
-    const hash = hashPassword(process.env.ADMIN_INITIAL_PASSWORD, salt);
-    initial.Admins.push({
-      adminId: 'ADM-01',
-      username: process.env.ADMIN_INITIAL_USERNAME || 'admin',
-      passwordSalt: salt,
-      passwordHash: hash,
-      createdAt: new Date().toISOString(),
-    });
-  }
 
   saveDb(initial);
   return initial;
@@ -1240,7 +1242,7 @@ app.post('/api/public/upload-couple-photos', async (req: Request, res: Response)
 // SIMPLE GUEST MANAGEMENT ENDPOINTS (DIRECT GOOGLE SHEETS SYNC FOR /admin)
 // ============================================================================
 
-app.get('/api/guests', async (_req: Request, res: Response) => {
+app.get('/api/guests', requireAdminAuth, async (_req: Request, res: Response) => {
   const db = loadDb();
   const secrets = loadRuntimeSecrets();
 
@@ -1266,7 +1268,7 @@ app.get('/api/guests', async (_req: Request, res: Response) => {
   });
 });
 
-app.post('/api/guests', async (req: Request, res: Response) => {
+app.post('/api/guests', requireAdminAuth, async (req: Request, res: Response) => {
   const rawName = String(
     req.body?.guestName || req.body?.khmerName || req.body?.englishName || ''
   ).trim();
@@ -1335,7 +1337,7 @@ app.post('/api/guests', async (req: Request, res: Response) => {
   });
 });
 
-app.delete('/api/guests/:guestId', async (req: Request, res: Response) => {
+app.delete('/api/guests/:guestId', requireAdminAuth, async (req: Request, res: Response) => {
   const { guestId } = req.params;
   const db = loadDb();
   db.Guests = db.Guests.filter((g) => g.guestId !== guestId);
@@ -1427,11 +1429,55 @@ app.post('/api/admin/bootstrap', async (req: Request, res: Response) => {
 app.post('/api/admin/login', async (req: Request, res: Response) => {
   const db = loadDb();
   const secrets = loadRuntimeSecrets();
-  const username = String(req.body?.username || '').trim();
+  const username = String(req.body?.id || req.body?.adminId || req.body?.username || '').trim();
   const password = String(req.body?.password || '');
 
-  // If Google Apps Script is configured, also allow verifying against GAS Admins sheet
-  if (secrets.gasWebAppUrl) {
+  const expectedAdminId = process.env.ADMIN_INITIAL_USERNAME || '786454995';
+  const expectedAdminPassword = process.env.ADMIN_INITIAL_PASSWORD || 'khmer555';
+
+  // Primary direct verification for configured Admin ID (786454995) and password (khmer555)
+  const idMatch =
+    username === expectedAdminId &&
+    crypto.timingSafeEqual(
+      crypto.createHash('sha256').update(password).digest(),
+      crypto.createHash('sha256').update(expectedAdminPassword).digest()
+    );
+
+  if (idMatch) {
+    const sessionToken = createStatelessAdminToken(username);
+    appendLog(db, 'ADMIN_LOGIN', username, 'SUCCESS', 'Admin authenticated with primary ID.');
+    res.json({
+      ok: true,
+      sessionToken,
+      username,
+      integration: getIntegrationStatus(db),
+    });
+    return;
+  }
+
+  // Fallback check against local Admins list
+  const admin = db.Admins.find((a) => a.username.toLowerCase() === username.toLowerCase());
+  if (admin) {
+    const computedHash = hashPassword(password, admin.passwordSalt);
+    const valid = crypto.timingSafeEqual(
+      Buffer.from(computedHash, 'hex'),
+      Buffer.from(admin.passwordHash, 'hex')
+    );
+    if (valid) {
+      const sessionToken = createStatelessAdminToken(admin.username);
+      appendLog(db, 'ADMIN_LOGIN', admin.username, 'SUCCESS', 'Admin logged in successfully.');
+      res.json({
+        ok: true,
+        sessionToken,
+        username: admin.username,
+        integration: getIntegrationStatus(db),
+      });
+      return;
+    }
+  }
+
+  // Fallback check against Google Apps Script Admins sheet if configured
+  if (secrets.gasWebAppUrl && username && password) {
     const gasPasswordHash = crypto.createHash('sha256').update(password).digest('hex');
     const gasLogin = await callGoogleAppsScript('adminLogin', {
       username,
@@ -1450,48 +1496,16 @@ app.post('/api/admin/login', async (req: Request, res: Response) => {
     }
   }
 
-  if (db.Admins.length === 0) {
-    res.status(400).json({
-      ok: false,
-      needsInitialAdminSetup: true,
-      error: 'No admin account has been initialized yet. Please complete Initial Admin Setup first.',
-    });
-    return;
-  }
-
-  const admin = db.Admins.find((a) => a.username.toLowerCase() === username.toLowerCase());
-  if (!admin) {
-    appendLog(
-      db,
-      'ADMIN_LOGIN_FAILED',
-      username || 'unknown',
-      'WARNING',
-      'Invalid username attempt'
-    );
-    res.status(401).json({ ok: false, error: 'Invalid username or password.' });
-    return;
-  }
-
-  const computedHash = hashPassword(password, admin.passwordSalt);
-  const valid = crypto.timingSafeEqual(
-    Buffer.from(computedHash, 'hex'),
-    Buffer.from(admin.passwordHash, 'hex')
+  appendLog(
+    db,
+    'ADMIN_LOGIN_FAILED',
+    username || 'unknown',
+    'WARNING',
+    'Invalid Admin ID or password attempt'
   );
-
-  if (!valid) {
-    appendLog(db, 'ADMIN_LOGIN_FAILED', username, 'WARNING', 'Invalid password attempt');
-    res.status(401).json({ ok: false, error: 'Invalid username or password.' });
-    return;
-  }
-
-  const sessionToken = createStatelessAdminToken(admin.username);
-  appendLog(db, 'ADMIN_LOGIN', admin.username, 'SUCCESS', 'Admin logged in successfully.');
-
-  res.json({
-    ok: true,
-    sessionToken,
-    username: admin.username,
-    integration: getIntegrationStatus(db),
+  res.status(401).json({
+    ok: false,
+    error: 'ID ឬ Password មិនត្រឹមត្រូវទេ។ សូមពិនិត្យម្តងទៀត។ / Invalid ID or password.',
   });
 });
 

@@ -234,20 +234,13 @@ export function EnvelopeOpening({
             scale: 1.04,
             transition: { duration: 0.65, ease: [0.16, 1, 0.3, 1] },
           }}
-          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#E8E2D5] px-3 py-4 sm:p-6 overflow-y-auto select-none"
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#EAE3D5] px-3 py-4 sm:p-6 overflow-y-auto select-none"
         >
-          {/* Subtle blurred real physical envelope texture in background */}
-          <div
-            className="pointer-events-none absolute inset-0 opacity-20 bg-cover bg-center blur-md"
-            style={{
-              backgroundImage: `url('/assets/aistudio/photo_2026-11-09_08-13-36_2b83ccd5.jpg')`,
-            }}
-          />
           <div
             className="pointer-events-none absolute inset-0"
             style={{
               background:
-                'radial-gradient(circle at 50% 45%, rgba(251, 248, 241, 0.55) 0%, rgba(218, 210, 194, 0.92) 100%)',
+                'radial-gradient(circle at 50% 45%, rgba(251, 248, 241, 0.75) 0%, rgba(224, 215, 198, 0.96) 100%)',
             }}
           />
 
@@ -255,24 +248,26 @@ export function EnvelopeOpening({
           <motion.div
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="relative z-20 text-center mb-3 sm:mb-5"
+            className="relative z-20 text-center mb-3 sm:mb-5 px-2"
           >
-            <p className="font-khmer-title text-base sm:text-xl text-[#7A5813]">
-              {settings.invitationTitleKm || 'សិរីមង្គលអាពាហ៍ពិពាហ៍'} · {settings.groomNameKm} &amp;{' '}
-              {settings.brideNameKm}
+            <p className="font-khmer-title text-sm sm:text-xl text-[#7A5813]">
+              {settings.invitationTitleKm || 'សិរីមង្គលអាពាហ៍ពិពាហ៍'}
             </p>
-            <p className="font-en-display text-[11px] sm:text-xs tracking-[0.25em] text-[#5C4414] uppercase mt-0.5">
+            <p className="font-khmer-title text-base sm:text-xl text-[#2A2118] mt-0.5">
+              {settings.groomNameKm} &amp; {settings.brideNameKm}
+            </p>
+            <p className="font-en-display text-[10px] sm:text-xs tracking-[0.2em] text-[#5C4414] uppercase mt-0.5">
               {settings.coupleNameEn} · {settings.weddingDateDisplayEn}
             </p>
           </motion.div>
 
           {/* 3D Interactive Physical Envelope Container */}
           <div
-            className="relative z-10 w-full max-w-[680px] aspect-[4/3] sm:aspect-[16/11] mx-auto"
-            style={{ perspective: '1600px' }}
+            className="relative z-10 w-full max-w-[660px] aspect-[4/3] sm:aspect-[16/11] mx-auto"
+            style={{ perspective: '1400px' }}
           >
             {/* ENVELOPE BACK & BOTANICAL GARDEN BODY */}
-            <div className="relative w-full h-full rounded-xl bg-[#F4F1E8] shadow-[0_25px_70px_rgba(42,33,24,0.28)] border border-[#C8C0AE] overflow-hidden">
+            <div className="relative w-full h-full rounded-xl bg-[#F4F1E8] shadow-[0_18px_45px_rgba(42,33,24,0.22)] border border-[#C8C0AE] overflow-hidden">
               {/* Soft Botanical Foliage & Classical Garden Pavilion Left/Right Watermark */}
               <svg
                 viewBox="0 0 800 550"
@@ -321,34 +316,26 @@ export function EnvelopeOpening({
                     ? { y: '18%', scale: 0.92, opacity: 0.4 }
                     : stage === 1
                     ? { y: '6%', scale: 0.96, opacity: 0.95 }
-                    : { y: '-8%', scale: 1, opacity: 1 }
+                    : { y: '-6%', scale: 1, opacity: 1 }
                 }
-                transition={{ duration: 0.85, ease: [0.16, 1, 0.3, 1] }}
-                className="absolute inset-x-6 sm:inset-x-14 top-6 bottom-8 z-15 rounded-xl bg-[#FBF8F1] border-2 border-[#B88928]/60 shadow-2xl p-4 sm:p-7 flex flex-col items-center justify-center text-center"
+                transition={{ duration: 0.75, ease: [0.16, 1, 0.3, 1] }}
+                className="absolute inset-x-4 sm:inset-x-14 top-4 sm:top-6 bottom-6 sm:bottom-8 z-15 rounded-xl bg-[#FBF8F1] border-2 border-[#B88928]/60 shadow-xl p-3 sm:p-7 flex flex-col items-center justify-center text-center"
               >
-                <KhmerRoyalCrest className="w-14 h-14 sm:w-16 sm:h-16 mx-auto mb-1" />
-                <p className="font-khmer-title text-xs sm:text-sm text-[#8B6514]">
+                <KhmerRoyalCrest className="w-10 h-10 sm:w-16 sm:h-16 mx-auto mb-0.5 sm:mb-1" />
+                <p className="font-khmer-title text-[11px] sm:text-sm text-[#8B6514]">
                   {settings.invitationTitleKm || 'សិរីមង្គលអាពាហ៍ពិពាហ៍'}
                 </p>
-                <h2 className="font-khmer-title text-lg sm:text-2xl text-[#2A2118] mt-1">
+                <h2 className="font-khmer-title text-sm sm:text-2xl text-[#2A2118] mt-0.5">
                   <span className="gold-gradient-text">{settings.groomNameKm}</span>
-                  <span className="mx-2 text-[#B88928] font-en-serif italic">&amp;</span>
+                  <span className="mx-1.5 sm:mx-2 text-[#B88928] font-en-serif italic">&amp;</span>
                   <span className="gold-gradient-text">{settings.brideNameKm}</span>
                 </h2>
-                <p className="font-en-display text-xs sm:text-sm tracking-[0.18em] text-[#5C4414] font-semibold mt-0.5">
+                <p className="font-en-display text-[10px] sm:text-sm tracking-[0.16em] text-[#5C4414] font-semibold mt-0.5">
                   {settings.coupleNameEn}
                 </p>
-                <p className="font-khmer-body text-xs text-[#6E5626] mt-1.5">
+                <p className="font-khmer-body text-[11px] sm:text-xs text-[#6E5626] mt-1">
                   {settings.weddingDateDisplayKm} · {settings.weddingTimeDisplayKm}
                 </p>
-
-                {guestInvitation && (
-                  <div className="mt-2.5 px-4 py-1.5 rounded-md bg-[#F5ECDA] border border-[#B88928]/35">
-                    <p className="font-khmer-title text-xs sm:text-sm text-[#2A2118]">
-                      សូមគោរពអញ្ជើញ៖ {guestInvitation.khmerName || guestInvitation.englishName}
-                    </p>
-                  </div>
-                )}
               </motion.div>
 
               {/* ENVELOPE LEFT & RIGHT DIAGONAL POCKET FLAPS */}
@@ -358,7 +345,6 @@ export function EnvelopeOpening({
                   background:
                     'linear-gradient(135deg, rgba(235,231,220,0.95) 0%, rgba(244,241,232,0.85) 50%, rgba(230,225,212,0.95) 100%)',
                   clipPath: 'polygon(0 0, 48% 54%, 0 100%)',
-                  boxShadow: 'inset -2px 0 8px rgba(0,0,0,0.08)',
                 }}
               />
               <div
@@ -367,7 +353,6 @@ export function EnvelopeOpening({
                   background:
                     'linear-gradient(225deg, rgba(235,231,220,0.95) 0%, rgba(244,241,232,0.85) 50%, rgba(230,225,212,0.95) 100%)',
                   clipPath: 'polygon(100% 0, 52% 54%, 100% 100%)',
-                  boxShadow: 'inset 2px 0 8px rgba(0,0,0,0.08)',
                 }}
               />
 
@@ -383,20 +368,15 @@ export function EnvelopeOpening({
               />
 
               {/* Traditional Khmer Couple Under Umbrella Illustration (Bottom Right, matching physical envelope) */}
-              <div className="pointer-events-none absolute right-5 sm:right-10 bottom-2 sm:bottom-3 z-25">
-                <KhmerCoupleUmbrellaIllustration className="w-24 h-32 sm:w-36 sm:h-44" />
+              <div className="pointer-events-none absolute right-2 sm:right-10 bottom-1.5 sm:bottom-3 z-25">
+                <KhmerCoupleUmbrellaIllustration className="w-16 h-22 sm:w-36 sm:h-44" />
               </div>
 
-              {/* Embossed Gold Foil Couple Insignia at Bottom Center (matching physical envelope bottom gold foil stamp) */}
-              <div className="pointer-events-none absolute inset-x-0 bottom-2.5 sm:bottom-4 z-25 text-center">
-                <p className="font-khmer-title text-xs sm:text-base gold-gradient-text drop-shadow-2xs tracking-wide">
-                  {settings.groomNameKm} &amp; {settings.brideNameKm} — 04.12.2026
+              {/* Embossed Gold Foil Couple Insignia at Bottom Center */}
+              <div className="pointer-events-none absolute inset-x-0 bottom-1.5 sm:bottom-4 z-25 text-center px-16 sm:px-24">
+                <p className="font-khmer-title text-[11px] sm:text-base gold-gradient-text tracking-wide">
+                  {settings.groomNameKm} &amp; {settings.brideNameKm}
                 </p>
-                {guestInvitation && (
-                  <p className="font-khmer-body text-[11px] sm:text-xs text-[#5C4414] font-semibold mt-0.5">
-                    ភ្ញៀវកិត្តិយស៖ {guestInvitation.khmerName || guestInvitation.englishName}
-                  </p>
-                )}
               </div>
 
               {/* 3D TRIANGULAR TOP FLAP ("Save our Date" in Gold Foil Calligraphy) */}

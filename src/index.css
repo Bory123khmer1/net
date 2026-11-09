@@ -10,25 +10,31 @@
   }
 
   html {
-    scroll-behavior: auto;
+    -webkit-text-size-adjust: 100%;
   }
 
   body {
     font-family: var(--font-khmer-body), var(--font-sans-ui);
-    background-color: #F4EFE6;
+    background-color: #EFE8DC;
     color: #2A2118;
     overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
   }
 }
 
+/* Prevent Khmer Moul & Kantumruy Pro top/bottom vowel & subscript clipping on mobile browsers */
 .font-khmer-title {
   font-family: var(--font-khmer-title);
-  line-height: 1.85;
+  line-height: 2.05;
+  padding-top: 0.14em;
+  padding-bottom: 0.14em;
+  overflow: visible;
 }
 
 .font-khmer-body {
   font-family: var(--font-khmer-body);
-  line-height: 1.8;
+  line-height: 1.9;
+  overflow: visible;
 }
 
 .font-en-display {
@@ -43,9 +49,15 @@
   font-family: var(--font-sans-ui);
 }
 
+/* Inline-block + vertical padding prevents -webkit-background-clip: text from cutting off Khmer diacritics */
 .gold-gradient-text {
+  display: inline-block;
+  padding-top: 0.16em;
+  padding-bottom: 0.16em;
+  line-height: 2.0;
   background: linear-gradient(135deg, #7A5210 0%, #C99E32 38%, #9B6F18 68%, #6D490C 100%);
   -webkit-background-clip: text;
+  background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 
@@ -66,21 +78,19 @@
 }
 
 .shadow-foil {
-  box-shadow: 0 8px 22px -4px rgba(135, 82, 44, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  box-shadow: 0 6px 18px -4px rgba(135, 82, 44, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.32);
 }
 
 .shadow-card {
-  box-shadow: 0 10px 30px -8px rgba(42, 33, 24, 0.08), 0 2px 6px -1px rgba(42, 33, 24, 0.04);
+  box-shadow: 0 8px 24px -6px rgba(42, 33, 24, 0.07), 0 2px 6px -1px rgba(42, 33, 24, 0.04);
 }
 
 .glass-panel {
-  background: rgba(250, 246, 240, 0.86);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: rgba(250, 246, 240, 0.94);
   border: 1px solid rgba(135, 82, 44, 0.22);
 }
 
-/* Sarserei Continuous Horizontal Photo & Wishes Marquee */
+/* GPU-accelerated Marquee Animations for 60fps mobile scrolling */
 @keyframes sarserei-marquee {
   0% {
     transform: translate3d(0, 0, 0);
@@ -93,6 +103,8 @@
 .photo-marquee-track {
   display: flex;
   width: max-content;
+  will-change: transform;
+  backface-visibility: hidden;
   animation: sarserei-marquee 44s linear infinite;
 }
 
@@ -104,6 +116,8 @@
 .wishes-marquee-track {
   display: flex;
   width: max-content;
+  will-change: transform;
+  backface-visibility: hidden;
   animation: sarserei-marquee 38s linear infinite;
 }
 
@@ -116,7 +130,7 @@
     transform: scale(1);
   }
   50% {
-    transform: scale(1.04);
+    transform: scale(1.035);
   }
 }
 
