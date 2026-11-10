@@ -644,7 +644,7 @@ export function WeddingInvitationPage() {
             {/* Groom & Bride Lockup */}
             <div className="my-6 py-5 border-y border-[#B88928]/25 grid grid-cols-1 sm:grid-cols-3 items-center gap-3">
               <div>
-                <p className="text-xs text-[#7A5C1D] font-khmer-body mb-0.5">កូនប្រុសនាម · Groom</p>
+                <p className="text-xs text-[#7A5C1D] font-khmer-body mb-0.5">កូនប្រុសនាម</p>
                 <p className="font-khmer-title text-lg sm:text-xl text-[#87522C]">
                   {settings.groomNameKm}
                 </p>
@@ -656,12 +656,12 @@ export function WeddingInvitationPage() {
               <div className="flex flex-col items-center justify-center py-1">
                 <Heart className="w-5 h-5 text-[#B88928] fill-[#B88928]/25" />
                 <span className="font-en-serif italic text-[11px] text-[#7A5C1D] mt-0.5">
-                  ជាគូនឹង · United With
+                  ជាគូនឹង
                 </span>
               </div>
 
               <div>
-                <p className="text-xs text-[#7A5C1D] font-khmer-body mb-0.5">កូនស្រីនាម · Bride</p>
+                <p className="text-xs text-[#7A5C1D] font-khmer-body mb-0.5">កូនស្រីនាម</p>
                 <p className="font-khmer-title text-lg sm:text-xl text-[#87522C]">
                   {settings.brideNameKm}
                 </p>
@@ -671,25 +671,73 @@ export function WeddingInvitationPage() {
               </div>
             </div>
 
-            {/* Wedding Date & Time Pills */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-center">
-              <div className="p-3.5 rounded-xl bg-[#FAF6F0] border border-[#B88928]/25">
-                <Calendar className="w-4 h-4 text-[#87522C] mx-auto mb-1.5" />
-                <p className="font-khmer-body font-semibold text-sm text-[#2A2118]">
-                  {settings.weddingDateDisplayKm}
-                </p>
-                <p className="font-en-display text-[11px] tracking-wider text-[#6E5626] mt-0.5 uppercase">
-                  {settings.weddingDateDisplayEn}
-                </p>
+            {/* Enhanced Wedding Date & Time Display with Integrated Real-Time Countdown */}
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-center">
+                <div className="p-3.5 rounded-xl bg-[#FAF6F0] border border-[#B88928]/30 shadow-2xs">
+                  <Calendar className="w-4 h-4 text-[#87522C] mx-auto mb-1.5" />
+                  <p className="font-khmer-body font-semibold text-sm text-[#2A2118]">
+                    {settings.weddingDateDisplayKm}
+                  </p>
+                  <p className="font-en-display text-[11px] tracking-wider text-[#6E5626] mt-0.5 uppercase">
+                    {settings.weddingDateDisplayEn}
+                  </p>
+                </div>
+                <div className="p-3.5 rounded-xl bg-[#FAF6F0] border border-[#B88928]/30 shadow-2xs">
+                  <Clock className="w-4 h-4 text-[#87522C] mx-auto mb-1.5" />
+                  <p className="font-khmer-body font-semibold text-sm text-[#2A2118]">
+                    {settings.weddingTimeDisplayKm}
+                  </p>
+                  <p className="font-en-display text-[11px] tracking-wider text-[#6E5626] mt-0.5 uppercase">
+                    {settings.weddingTimeDisplayEn}
+                  </p>
+                </div>
               </div>
-              <div className="p-3.5 rounded-xl bg-[#FAF6F0] border border-[#B88928]/25">
-                <Clock className="w-4 h-4 text-[#87522C] mx-auto mb-1.5" />
-                <p className="font-khmer-body font-semibold text-sm text-[#2A2118]">
-                  {settings.weddingTimeDisplayKm}
-                </p>
-                <p className="font-en-display text-[11px] tracking-wider text-[#6E5626] mt-0.5 uppercase">
-                  {settings.weddingTimeDisplayEn}
-                </p>
+
+              {/* Integrated Smooth Real-Time Countdown inside Wedding Date Display */}
+              <div className="rounded-xl bg-gradient-to-b from-[#FAF6F0] to-[#F4ECE0] border border-[#B88928]/35 p-4 shadow-2xs">
+                <div className="flex items-center justify-center gap-2 mb-3">
+                  <span className="size-2 rounded-full bg-[#B88928] animate-pulse" />
+                  <p className="font-khmer-body text-xs sm:text-sm font-semibold text-[#87522C]">
+                    រាប់ថយក្រោយទៅកាន់ថ្ងៃមង្គលការ
+                  </p>
+                </div>
+
+                {countdown.isPast ? (
+                  <p className="font-khmer-title text-sm sm:text-base text-[#87522C] py-2">
+                    ពិធីមង្គលអាពាហ៍ពិពាហ៍បានមកដល់ហើយ
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-4 gap-2 sm:gap-3">
+                    {[
+                      { value: countdown.days, km: 'ថ្ងៃ', en: 'Days' },
+                      { value: countdown.hours, km: 'ម៉ោង', en: 'Hours' },
+                      { value: countdown.minutes, km: 'នាទី', en: 'Minutes' },
+                      { value: countdown.seconds, km: 'វិនាទី', en: 'Seconds' },
+                    ].map((unit) => {
+                      const formatted = String(unit.value).padStart(2, '0');
+                      return (
+                        <div
+                          key={`invite-cd-${unit.en}`}
+                          className="rounded-xl bg-white/95 border border-[#B88928]/30 py-2.5 px-1.5 flex flex-col items-center justify-center shadow-2xs"
+                        >
+                          <span
+                            key={`${unit.en}-${formatted}`}
+                            className="countdown-digit-tick font-en-serif text-2xl sm:text-3xl font-semibold tabular-nums tracking-tight gold-gradient-text"
+                          >
+                            {formatted}
+                          </span>
+                          <span className="font-khmer-body text-[11px] sm:text-xs font-medium text-[#5C4414] mt-0.5">
+                            {unit.km}
+                          </span>
+                          <span className="font-en-display text-[9px] sm:text-[10px] uppercase tracking-wider text-[#7A5C1D]">
+                            {unit.en}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -941,7 +989,7 @@ export function WeddingInvitationPage() {
                       className="inline-flex items-center justify-center gap-2 h-11 px-6 rounded-lg bg-foil text-white font-khmer-body font-medium text-sm shadow-foil hover:brightness-105 transition-all"
                     >
                       <MapPin className="w-4 h-4" />
-                      <span>មើលផែនទី · Open in Google Maps</span>
+                      <span>មើលផែនទី</span>
                       <ExternalLink className="w-3.5 h-3.5" />
                     </a>
                   </div>
@@ -959,31 +1007,43 @@ export function WeddingInvitationPage() {
 
         {/* 6. SARSEREI-STYLE COUNTDOWN BAR & ADD TO CALENDAR */}
         <section aria-label="Event countdown" className="px-4 py-6">
-          <div className="rounded-2xl bg-white/80 border border-[#B88928]/30 p-6 text-center shadow-card">
+          <div className="rounded-2xl bg-white/85 border border-[#B88928]/35 p-6 text-center shadow-card">
             <p className="font-khmer-title text-base sm:text-lg text-[#87522C] mb-1">
               រាប់ថយក្រោយទៅកាន់ថ្ងៃមង្គលការ
             </p>
-            <p className="font-en-display text-[11px] uppercase tracking-[0.2em] text-[#6E5626] mb-5">
-              Friday, December 4, 2026 · 5:00 PM
+            <p className="font-khmer-body text-xs sm:text-sm text-[#2A2118] font-medium">
+              {settings.weddingDateDisplayKm} · {settings.weddingTimeDisplayKm}
+            </p>
+            <p className="font-en-display text-[11px] uppercase tracking-[0.2em] text-[#6E5626] mt-0.5 mb-5">
+              {settings.weddingDateDisplayEn} · {settings.weddingTimeDisplayEn}
             </p>
 
-            {/* Sarserei 4-Column Divided Tabular Countdown */}
-            <div className="grid grid-cols-4 divide-x divide-[#2A2118]/10 py-2">
+            {/* Sarserei 4-Column Divided Tabular Countdown with Smooth Real-Time Digit Roll */}
+            <div className="grid grid-cols-4 divide-x divide-[#B88928]/25 py-3 rounded-xl bg-[#FAF6F0] border border-[#B88928]/25">
               {[
                 { value: countdown.days, km: 'ថ្ងៃ', en: 'Days' },
                 { value: countdown.hours, km: 'ម៉ោង', en: 'Hours' },
-                { value: countdown.minutes, km: 'នាទី', en: 'Min' },
-                { value: countdown.seconds, km: 'វិនាទី', en: 'Sec' },
-              ].map((unit) => (
-                <div key={unit.en} className="flex flex-col items-center gap-1 px-2">
-                  <span className="font-en-serif text-3xl sm:text-4xl font-light tabular-nums tracking-tight text-[#87522C]">
-                    {String(unit.value).padStart(2, '0')}
-                  </span>
-                  <span className="font-khmer-body text-xs text-[#6E5626]">
-                    {lang === 'km' ? unit.km : unit.en}
-                  </span>
-                </div>
-              ))}
+                { value: countdown.minutes, km: 'នាទី', en: 'Minutes' },
+                { value: countdown.seconds, km: 'វិនាទី', en: 'Seconds' },
+              ].map((unit) => {
+                const formatted = String(unit.value).padStart(2, '0');
+                return (
+                  <div key={unit.en} className="flex flex-col items-center gap-0.5 px-2">
+                    <span
+                      key={`main-cd-${unit.en}-${formatted}`}
+                      className="countdown-digit-tick font-en-serif text-3xl sm:text-4xl font-semibold tabular-nums tracking-tight gold-gradient-text"
+                    >
+                      {formatted}
+                    </span>
+                    <span className="font-khmer-body text-xs font-medium text-[#5C4414]">
+                      {unit.km}
+                    </span>
+                    <span className="font-en-display text-[10px] uppercase tracking-wider text-[#7A5C1D]">
+                      {unit.en}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
 
             {/* Add to Calendar Button */}
@@ -997,7 +1057,7 @@ export function WeddingInvitationPage() {
                 <Calendar className="size-4" />
                 <span>
                   {lang === 'km'
-                    ? 'កត់ទុកក្នុងប្រតិទិន · Add to Calendar'
+                    ? 'កត់ទុកក្នុងប្រតិទិន'
                     : 'Add to Google Calendar'}
                 </span>
               </a>
@@ -1012,7 +1072,7 @@ export function WeddingInvitationPage() {
               ការឆ្លើយតប · RSVP
             </h2>
             <p className="font-khmer-body text-xs sm:text-sm text-[#6E5626] mt-0.5">
-              សូមមេត្តាឆ្លើយតបអំពីការចូលរួមរបស់អ្នក · Kindly let us know if you can make it
+              សូមមេត្តាឆ្លើយតបអំពីការចូលរួមរបស់អ្នក
             </p>
           </div>
 
@@ -1163,7 +1223,7 @@ export function WeddingInvitationPage() {
         <section id="wishes" className="py-6">
           <div className="px-4 text-center mb-5">
             <h2 className="font-khmer-title text-xl sm:text-2xl text-[#87522C]">
-              សារជូនពរ · Guestbook
+              សារជូនពរ
             </h2>
             <p className="font-khmer-body text-xs sm:text-sm text-[#6E5626] mt-0.5">
               ចែករំលែកក្ដីស្រឡាញ់ និងពាក្យជូនពរដល់គូស្វាមីភរិយាថ្មី · Share your love and best wishes
@@ -1212,7 +1272,6 @@ export function WeddingInvitationPage() {
                 <div className="grid gap-1.5">
                   <label className="flex flex-wrap items-baseline gap-x-2 text-sm font-medium text-[#2A2118]">
                     <span className="font-khmer-body">សរសេរឈ្មោះ *</span>
-                    <span className="text-xs text-[#6E5626]">Your name *</span>
                   </label>
                   <input
                     type="text"
@@ -1226,8 +1285,7 @@ export function WeddingInvitationPage() {
 
                 <div className="grid gap-1.5">
                   <label className="flex flex-wrap items-baseline gap-x-2 text-sm font-medium text-[#2A2118]">
-                    <span className="font-khmer-body">សរសេរសារជូនពរ *</span>
-                    <span className="text-xs text-[#6E5626]">Your wish message *</span>
+                    <span className="font-khmer-body">សរសេរសារជូនពរ</span>
                   </label>
                   <textarea
                     rows={3}

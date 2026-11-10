@@ -475,7 +475,7 @@ export function EnvelopeOpening({
               <p className="font-khmer-title text-lg sm:text-xl tracking-wide text-[#2A2118] mt-0.5">
                 {guestInvitation
                   ? guestInvitation.khmerName || guestInvitation.englishName
-                  : 'ភ្ញៀវកិត្តិយស · Honored Guest'}
+                  : 'ភ្ញៀវកិត្តិយស'}
               </p>
             </div>
 
@@ -489,7 +489,7 @@ export function EnvelopeOpening({
                 <MailOpen className="w-5 h-5 shrink-0 transition-transform group-hover:-translate-y-0.5" />
                 <span>
                   {stage === 0
-                    ? 'បើកលិខិតអញ្ជើញ · Open Invitation'
+                    ? 'បើកលិខិតអញ្ជើញ'
                     : 'កំពុងបើកសំបុត្រអញ្ជើញ...'}
                 </span>
                 <Sparkles className="w-4 h-4 shrink-0 opacity-85" />
@@ -509,7 +509,7 @@ export function EnvelopeOpening({
               ) : (
                 <>
                   <VolumeX className="w-3.5 h-3.5 text-[#7A6B58]" />
-                  <span>បិទសំឡេងភ្លេង · Open without music</span>
+                  <span>បិទសំឡេងភ្លេង</span>
                 </>
               )}
             </button>

@@ -207,14 +207,14 @@ export function getDefaultSettings(): WeddingSettings {
       {
         id: 'gal-2',
         url: '/images/couple-1.jpg',
-        captionKm: 'ពិធីកាន់พานផ្កាស្លា និងកម្រងផ្កាម្លិះប្រពៃណីខ្មែរ',
+        captionKm: 'ពិធីកាន់ផ្កាស្លា និងកម្រងផ្កាម្លិះប្រពៃណីខ្មែរ',
         captionEn: 'Traditional Khmer Pka Sla Phan & Jasmine Garland Portrait',
         aspectRatio: '3:4',
       },
       {
         id: 'gal-3',
         url: '/images/couple-3.jpg',
-        captionKm: 'សិរីសួស្តីអាពាហ៍ពិពាហ៍ — ឈុតប្រពៃណីខ្មែរកាន់ឆ័ត្រមង្គល និងพานផ្កាស្លា',
+        captionKm: 'សិរីសួស្តីអាពាហ៍ពិពាហ៍ — ឈុតប្រពៃណីខ្មែរកាន់ឆ័ត្រមង្គល និងកាន់ផ្កាស្លា',
         captionEn: 'Royal Khmer Ceremonial Umbrella & Pka Sla Blessing',
         aspectRatio: '3:4',
       },
