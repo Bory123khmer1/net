@@ -3,7 +3,12 @@ import { motion, AnimatePresence } from 'motion/react';
 import { MailOpen, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import type { PublicGuestInvitation, WeddingSettings } from '../types/wedding.ts';
 import { weddingAudio } from '../utils/weddingAudio.ts';
-import { KhmerRoyalCrest } from './KhmerOrnaments.tsx';
+import {
+  KhmerCornerOrnament,
+  KhmerRoyalCrest,
+  KhmerSectionDivider,
+  ResilientImage,
+} from './KhmerOrnaments.tsx';
 
 interface EnvelopeOpeningProps {
   settings: WeddingSettings;
@@ -13,167 +18,100 @@ interface EnvelopeOpeningProps {
 }
 
 /**
- * Botanical & Pavilion side artwork + Traditional Khmer Couple under Ceremonial Umbrella SVG
- * modeled directly on the uploaded physical "Save our Date" envelope (/assets/aistudio/photo_2026-11-09_08-13-36_2b83ccd5.jpg)
+ * Embossed 24K Royal Khmer Gold Wax Seal with Monogram (ស & ផ / S & P)
  */
-function KhmerCoupleUmbrellaIllustration({ className = 'w-24 h-32' }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 180 230"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      className={className}
-      aria-hidden="true"
-    >
-      {/* Traditional Khmer Ceremonial Umbrella (ឆ័ត្រមង្គល) */}
-      <path
-        d="M95 22L36 52H154L95 22Z"
-        fill="#E5E2D7"
-        stroke="#4A4A42"
-        strokeWidth="1.6"
-        strokeLinejoin="round"
-      />
-      <path d="M95 12V22" stroke="#4A4A42" strokeWidth="2" strokeLinecap="round" />
-      <path d="M42 52C65 47 125 47 148 52" stroke="#6E7065" strokeWidth="1.2" />
-      <line x1="95" y1="52" x2="95" y2="128" stroke="#4A4A42" strokeWidth="1.8" />
-
-      {/* Groom (Right) in Traditional Khmer White/Cream Raj Pattern Jacket & Olive-Gray Sampot */}
-      <circle cx="122" cy="78" r="12" fill="#F2E5D5" stroke="#3A3832" strokeWidth="1.5" />
-      <path
-        d="M110 75C110 66 134 66 134 75C130 70 114 70 110 75Z"
-        fill="#2C2A26"
-      />
-      <path
-        d="M104 95C108 91 136 91 140 95L144 140H102L104 95Z"
-        fill="#F4F2EC"
-        stroke="#3A3832"
-        strokeWidth="1.5"
-      />
-      <path
-        d="M104 100L95 112L95 96"
-        stroke="#3A3832"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <rect x="105" y="132" width="35" height="7" rx="2" fill="#5A5D52" stroke="#3A3832" strokeWidth="1.2" />
-      <path
-        d="M106 139H139L136 198H124L122 162L119 198H108L106 139Z"
-        fill="#6E7364"
-        stroke="#3A3832"
-        strokeWidth="1.5"
-      />
-
-      {/* Bride (Left) in Sage-Olive Sbai & Traditional Silk Skirt holding Jasmine Garland */}
-      <circle cx="68" cy="86" r="11.5" fill="#F2E5D5" stroke="#3A3832" strokeWidth="1.5" />
-      <path
-        d="M56 86C56 72 80 72 80 86C82 96 81 108 78 114H58C55 108 54 96 56 86Z"
-        fill="#2C2A26"
-      />
-      <path
-        d="M54 102C60 98 78 98 83 104L88 145H50L54 102Z"
-        fill="#8A947E"
-        stroke="#3A3832"
-        strokeWidth="1.5"
-      />
-      <path
-        d="M53 142H85L87 204H51L53 142Z"
-        fill="#6B7560"
-        stroke="#3A3832"
-        strokeWidth="1.5"
-      />
-      <circle cx="63" cy="146" r="5" fill="#FAF8F2" stroke="#8B6514" strokeWidth="1.2" />
-      <path d="M61 151V168M65 151V168" stroke="#FAF8F2" strokeWidth="2.2" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-/**
- * Embossed Antique Bronze-Gold Wax Seal with Botanical Leaf Sprig
- */
-function BotanicalWaxSeal({ isBreaking }: { isBreaking: boolean }) {
+function RoyalKhmerWaxSeal({ isBreaking }: { isBreaking: boolean }) {
   return (
     <motion.div
       animate={
         isBreaking
-          ? { scale: 1.18, opacity: 0, y: 18, rotate: 12 }
-          : { scale: [1, 1.03, 1], opacity: 1, y: 0, rotate: 0 }
+          ? { scale: 1.22, opacity: 0, y: 14, rotate: 10 }
+          : { scale: [1, 1.04, 1], opacity: 1, y: 0, rotate: 0 }
       }
       transition={
         isBreaking
-          ? { duration: 0.42, ease: 'easeInOut' }
-          : { duration: 3, repeat: Infinity, ease: 'easeInOut' }
+          ? { duration: 0.45, ease: 'easeInOut' }
+          : { duration: 2.8, repeat: Infinity, ease: 'easeInOut' }
       }
-      className="relative w-18 h-18 sm:w-26 sm:h-26 flex items-center justify-center select-none"
+      className="relative w-20 h-20 sm:w-24 sm:h-24 flex items-center justify-center select-none"
     >
-      <svg viewBox="0 0 140 140" className="w-full h-full drop-shadow-xl">
+      {/* Soft Golden Halo */}
+      <div className="pointer-events-none absolute inset-1 rounded-full bg-[#C89B3C]/30 blur-md" />
+
+      <svg viewBox="0 0 140 140" className="relative w-full h-full drop-shadow-[0_10px_18px_rgba(42,30,11,0.38)]">
         <defs>
-          <radialGradient id="waxGoldGrad" cx="38%" cy="32%" r="68%">
-            <stop offset="0%" stopColor="#B89B5E" />
-            <stop offset="45%" stopColor="#7A6030" />
-            <stop offset="80%" stopColor="#4F3C1B" />
-            <stop offset="100%" stopColor="#36270F" />
+          <radialGradient id="royalWaxGoldGrad" cx="35%" cy="30%" r="70%">
+            <stop offset="0%" stopColor="#F2DC9B" />
+            <stop offset="35%" stopColor="#C89B3C" />
+            <stop offset="75%" stopColor="#8C6218" />
+            <stop offset="100%" stopColor="#52370A" />
           </radialGradient>
-          <linearGradient id="waxRimGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#D4B875" />
-            <stop offset="50%" stopColor="#6D5324" />
-            <stop offset="100%" stopColor="#3B2B10" />
+          <linearGradient id="royalWaxRimGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#FAE8B4" />
+            <stop offset="50%" stopColor="#B88928" />
+            <stop offset="100%" stopColor="#5A3D0C" />
           </linearGradient>
         </defs>
+
+        {/* Organic Embossed Wax Outer Rim */}
         <path
-          d="M70 6C82 6 91 12 102 17C113 22 124 29 129 40C134 51 133 63 133 75C133 87 132 100 124 110C116 120 104 125 92 129C80 133 68 135 55 131C42 127 29 122 21 112C13 102 9 89 8 76C7 63 10 50 16 39C22 28 33 21 44 15C55 9 60 6 70 6Z"
-          fill="url(#waxGoldGrad)"
-          stroke="url(#waxRimGrad)"
+          d="M70 6C82 6 92 11 103 17C114 23 124 30 129 41C134 52 134 64 133 76C132 88 130 100 122 110C114 120 103 126 91 130C79 134 67 135 54 131C41 127 29 121 21 111C13 101 8 88 7 75C6 62 10 49 16 38C22 27 33 20 44 14C55 8 60 6 70 6Z"
+          fill="url(#royalWaxGoldGrad)"
+          stroke="url(#royalWaxRimGrad)"
           strokeWidth="2.5"
         />
+
+        {/* Inner Engraved Rings */}
         <circle
           cx="70"
           cy="70"
-          r="44"
+          r="48"
           fill="none"
-          stroke="#C8AA68"
-          strokeOpacity="0.55"
-          strokeWidth="1.8"
+          stroke="#FFF3CE"
+          strokeOpacity="0.6"
+          strokeWidth="1.4"
+          strokeDasharray="3 2.5"
         />
         <circle
           cx="70"
           cy="70"
-          r="40"
-          fill="none"
-          stroke="#2A1E0B"
+          r="43"
+          fill="rgba(74, 49, 10, 0.28)"
+          stroke="#4A310A"
           strokeOpacity="0.65"
-          strokeWidth="1.2"
+          strokeWidth="1.4"
         />
+
+        {/* Top Crown / Kbach Lotus Accent */}
         <path
-          d="M52 94C62 80 74 64 86 44"
-          stroke="#C9AC6A"
-          strokeWidth="2.2"
-          strokeLinecap="round"
+          d="M70 31L75 41L82 37L79 46H61L58 37L65 41L70 31Z"
+          fill="#FAE8B4"
+          opacity="0.9"
         />
-        <path
-          d="M62 78C54 72 52 63 58 58C64 62 65 71 62 78Z"
-          fill="#B69652"
-          stroke="#E0C686"
-          strokeWidth="0.9"
-        />
-        <path
-          d="M71 66C64 59 63 50 70 46C75 51 75 60 71 66Z"
-          fill="#B69652"
-          stroke="#E0C686"
-          strokeWidth="0.9"
-        />
-        <path
-          d="M66 82C75 80 83 74 84 66C76 66 69 73 66 82Z"
-          fill="#B69652"
-          stroke="#E0C686"
-          strokeWidth="0.9"
-        />
-        <path
-          d="M76 69C85 67 91 61 92 53C84 54 78 60 76 69Z"
-          fill="#B69652"
-          stroke="#E0C686"
-          strokeWidth="0.9"
-        />
+
+        {/* Couple Monogram */}
+        <text
+          x="70"
+          y="74"
+          textAnchor="middle"
+          fill="#FFF8E7"
+          fontFamily="Moul, serif"
+          fontSize="16"
+        >
+          ស &amp; ផ
+        </text>
+        <text
+          x="70"
+          y="95"
+          textAnchor="middle"
+          fill="#F5DF9E"
+          fontFamily="Cinzel, Cormorant Garamond, serif"
+          fontSize="11"
+          fontWeight="700"
+          letterSpacing="2.5"
+        >
+          S &amp; P
+        </text>
       </svg>
     </motion.div>
   );
@@ -185,7 +123,7 @@ export function EnvelopeOpening({
   isOpen,
   onOpenInvitation,
 }: EnvelopeOpeningProps) {
-  // 0 = closed, 1 = flap opening, 2 = inner card rising out, 3 = complete
+  // 0 = closed, 1 = wax seal breaks & top flap opens, 2 = inner card rises smoothly
   const [stage, setStage] = useState<0 | 1 | 2>(0);
   const [playMusicOnOpen, setPlayMusicOnOpen] = useState(true);
 
@@ -200,12 +138,14 @@ export function EnvelopeOpening({
 
     window.setTimeout(() => {
       setStage(2);
-    }, 550);
+    }, 480);
 
     window.setTimeout(() => {
       onOpenInvitation(playMusicOnOpen);
-    }, 1850);
+    }, 1950);
   };
+
+  const heroPortrait = settings.heroPhotoUrl || '/images/couple-6.jpg';
 
   return (
     <AnimatePresence>
@@ -215,222 +155,276 @@ export function EnvelopeOpening({
           initial={{ opacity: 1 }}
           exit={{
             opacity: 0,
-            scale: 1.03,
-            transition: { duration: 0.6, ease: [0.16, 1, 0.3, 1] },
+            scale: 1.04,
+            transition: { duration: 0.65, ease: [0.16, 1, 0.3, 1] },
           }}
-          className="fixed inset-0 z-50 flex flex-col items-center justify-between sm:justify-center bg-[#EAE3D5] px-4 py-6 sm:p-6 overflow-y-auto select-none"
+          className="fixed inset-0 z-50 flex flex-col items-center justify-between sm:justify-center bg-[#F6F0E2] px-4 py-5 sm:p-6 overflow-y-auto overflow-x-hidden select-none"
         >
+          {/* Ambient Royal Silk Radial Backdrop */}
           <div
             className="pointer-events-none absolute inset-0"
             style={{
               background:
-                'radial-gradient(circle at 50% 45%, rgba(251, 248, 241, 0.8) 0%, rgba(224, 215, 198, 0.96) 100%)',
+                'radial-gradient(circle at 50% 42%, rgba(255, 252, 245, 0.96) 0%, rgba(242, 232, 212, 0.92) 58%, rgba(226, 211, 181, 0.98) 100%)',
             }}
           />
 
-          {/* Top Header */}
+          {/* Decorative Outer Gold Frame & Corner Ornaments */}
+          <div className="pointer-events-none fixed inset-2.5 sm:inset-5 border border-[#B88928]/30 rounded-2xl z-10">
+            <KhmerCornerOrnament className="w-10 h-10 sm:w-14 sm:h-14 absolute top-1 left-1 opacity-80" />
+            <KhmerCornerOrnament className="w-10 h-10 sm:w-14 sm:h-14 absolute top-1 right-1 -scale-x-100 opacity-80" />
+            <KhmerCornerOrnament className="w-10 h-10 sm:w-14 sm:h-14 absolute bottom-1 left-1 -scale-y-100 opacity-80" />
+            <KhmerCornerOrnament className="w-10 h-10 sm:w-14 sm:h-14 absolute bottom-1 right-1 -scale-x-100 -scale-y-100 opacity-80" />
+          </div>
+
+          {/* Top Royal Header */}
           <motion.div
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="relative z-20 text-center pt-1 sm:mb-4"
+            className="relative z-20 text-center pt-2 sm:pt-0 sm:mb-6"
           >
-            <p className="font-khmer-title text-base sm:text-xl text-[#7A5813]">
+            <p className="font-khmer-title text-sm sm:text-lg text-[#8B6514] tracking-wide">
               {settings.invitationTitleKm || 'សិរីមង្គលអាពាហ៍ពិពាហ៍'}
             </p>
-            <p className="font-khmer-title text-lg sm:text-2xl text-[#2A2118] mt-0.5">
-              {settings.groomNameKm} &amp; {settings.brideNameKm}
-            </p>
-            <p className="font-en-display text-[11px] sm:text-xs tracking-[0.18em] text-[#5C4414] uppercase mt-0.5">
+            <h1 className="font-khmer-title text-lg sm:text-2xl text-[#2A2118] mt-1">
+              <span className="gold-gradient-text">{settings.groomNameKm}</span>
+              <span className="mx-2 text-[#B88928] font-en-serif italic">&amp;</span>
+              <span className="gold-gradient-text">{settings.brideNameKm}</span>
+            </h1>
+            <p className="font-en-display text-[10px] sm:text-xs tracking-[0.22em] text-[#6E5626] uppercase mt-0.5">
               {settings.coupleNameEn}
             </p>
           </motion.div>
 
-          {/* 3D Interactive Physical Envelope Container — Well-proportioned on Phone & Desktop */}
+          {/* 3D Interactive Luxury Envelope Stage (Allows card & flap to rise above envelope) */}
           <div
-            className="relative z-10 w-full max-w-[420px] sm:max-w-[620px] h-[270px] sm:h-[380px] my-2 sm:my-0 mx-auto shrink-0"
-            style={{ perspective: '1400px' }}
+            className="relative z-20 w-full max-w-[370px] sm:max-w-[540px] h-[250px] sm:h-[340px] my-6 sm:my-4 mx-auto shrink-0"
+            style={{ perspective: '1500px' }}
           >
-            {/* ENVELOPE BACK & BOTANICAL GARDEN BODY */}
-            <div className="relative w-full h-full rounded-2xl bg-[#F4F1E8] shadow-[0_18px_45px_rgba(42,33,24,0.22)] border border-[#C8C0AE] overflow-hidden">
-              {/* Soft Botanical Foliage Watermark */}
+            {/* Soft Drop Shadow Under Envelope */}
+            <div className="pointer-events-none absolute -inset-x-3 -bottom-4 h-12 rounded-full bg-[#3A2A12]/20 blur-xl" />
+
+            {/* 1. ENVELOPE BACK PANEL & DEEP GOLD INTERIOR LINING */}
+            <div
+              className="absolute inset-0 rounded-2xl border-2 border-[#C59B27]/65 shadow-[0_22px_50px_rgba(42,30,14,0.24)]"
+              style={{
+                background:
+                  'linear-gradient(180deg, #6E4F16 0%, #8C6722 38%, #DECBA4 100%)',
+              }}
+            />
+
+            {/* 2. INNER ROYAL WEDDING CARD (Hidden when closed, slides UP smoothly when opened) */}
+            <motion.div
+              initial={{ y: '10%', scale: 0.92, opacity: 0 }}
+              animate={
+                stage === 0
+                  ? { y: '10%', scale: 0.92, opacity: 0 }
+                  : stage === 1
+                  ? { y: '-4%', scale: 0.96, opacity: 1 }
+                  : { y: '-28%', scale: 1, opacity: 1 }
+              }
+              transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+              style={{ zIndex: 20 }}
+              className="absolute inset-x-3.5 sm:inset-x-8 top-3 bottom-3 rounded-xl bg-[#FFFDF8] border-2 border-[#C59B27]/80 shadow-[0_14px_35px_rgba(42,30,14,0.28)] px-3 py-3 sm:px-6 sm:py-5 flex flex-col items-center justify-center text-center"
+            >
+              {/* Inner Gold Filigree Frame */}
+              <div className="pointer-events-none absolute inset-1.5 rounded-lg border border-[#C59B27]/35" />
+
+              {/* Couple Circular Portrait */}
+              <div className="relative w-14 h-14 sm:w-20 sm:h-20 rounded-full p-0.5 bg-gradient-to-tr from-[#9B6F18] via-[#E8CD82] to-[#B88928] shadow-md mb-1.5 sm:mb-2 shrink-0">
+                <ResilientImage
+                  src={heroPortrait}
+                  alt={`${settings.groomNameKm} & ${settings.brideNameKm}`}
+                  className="w-full h-full object-cover object-top rounded-full"
+                />
+              </div>
+
+              <p className="font-khmer-title text-[11px] sm:text-xs text-[#8B6514]">
+                {settings.invitationTitleKm || 'សិរីមង្គលអាពាហ៍ពិពាហ៍'}
+              </p>
+              <h2 className="font-khmer-title text-sm sm:text-xl text-[#2A2118] mt-0.5 leading-snug">
+                <span className="gold-gradient-text">{settings.groomNameKm}</span>
+                <span className="mx-1.5 text-[#B88928] font-en-serif italic">&amp;</span>
+                <span className="gold-gradient-text">{settings.brideNameKm}</span>
+              </h2>
+              <p className="font-khmer-body text-[11px] sm:text-xs font-medium text-[#6E5626] mt-1">
+                {settings.weddingDateDisplayKm} · {settings.weddingTimeDisplayKm}
+              </p>
+            </motion.div>
+
+            {/* 3. ENVELOPE FRONT POCKET (Left, Right & Bottom Opaque Silk Folds) */}
+            <div
+              style={{ zIndex: 30 }}
+              className="pointer-events-none absolute inset-0 rounded-2xl overflow-hidden"
+            >
+              {/* Left Diagonal Fold */}
+              <div
+                className="absolute inset-0"
+                style={{
+                  background:
+                    'linear-gradient(135deg, #F5EFE0 0%, #EDE3CE 60%, #E2D4B7 100%)',
+                  clipPath: 'polygon(0 0, 52% 55%, 0 100%)',
+                }}
+              />
+
+              {/* Right Diagonal Fold */}
+              <div
+                className="absolute inset-0"
+                style={{
+                  background:
+                    'linear-gradient(225deg, #F5EFE0 0%, #EDE3CE 60%, #E2D4B7 100%)',
+                  clipPath: 'polygon(100% 0, 48% 55%, 100% 100%)',
+                }}
+              />
+
+              {/* Bottom Trapezoid Pocket Fold */}
+              <div
+                className="absolute inset-0"
+                style={{
+                  background:
+                    'linear-gradient(0deg, #EBE0C9 0%, #F5EFE2 62%, #FCF9F2 100%)',
+                  clipPath: 'polygon(0 100%, 40% 52%, 60% 52%, 100% 100%)',
+                }}
+              />
+
+              {/* Fine Gold Foil Trim Lines Along Envelope Folds */}
               <svg
-                viewBox="0 0 800 550"
-                className="pointer-events-none absolute inset-0 w-full h-full opacity-40"
-                preserveAspectRatio="xMidYMid slice"
+                viewBox="0 0 540 340"
+                preserveAspectRatio="none"
+                className="absolute inset-0 w-full h-full"
+                aria-hidden="true"
               >
-                <g stroke="#6D7664" fill="none">
-                  <path
-                    d="M35 280 C55 245, 95 245, 115 280 Z"
-                    fill="#D9DDD2"
-                    strokeWidth="1.2"
-                  />
-                  <line x1="45" y1="280" x2="45" y2="355" strokeWidth="2" />
-                  <line x1="65" y1="280" x2="65" y2="355" strokeWidth="2" />
-                  <line x1="85" y1="280" x2="85" y2="355" strokeWidth="2" />
-                  <line x1="105" y1="280" x2="105" y2="355" strokeWidth="2" />
-                  <path
-                    d="M685 280 C705 245, 745 245, 765 280 Z"
-                    fill="#D9DDD2"
-                    strokeWidth="1.2"
-                  />
-                  <line x1="695" y1="280" x2="695" y2="355" strokeWidth="2" />
-                  <line x1="715" y1="280" x2="715" y2="355" strokeWidth="2" />
-                  <line x1="735" y1="280" x2="735" y2="355" strokeWidth="2" />
-                  <line x1="755" y1="280" x2="755" y2="355" strokeWidth="2" />
-                </g>
-                <g fill="#7F8A73" opacity="0.55">
-                  <circle cx="70" cy="490" r="55" fill="#B8C2C8" opacity="0.45" />
-                  <circle cx="730" cy="490" r="55" fill="#B8C2C8" opacity="0.45" />
-                  <path d="M0 550 Q80 450 180 550 Z" />
-                  <path d="M620 550 Q720 450 800 550 Z" />
-                  <path d="M0 0 Q120 80 60 220 L0 220 Z" opacity="0.4" />
-                  <path d="M800 0 Q680 80 740 220 L800 220 Z" opacity="0.4" />
-                </g>
+                <line
+                  x1="0"
+                  y1="0"
+                  x2="220"
+                  y2="180"
+                  stroke="#C59B27"
+                  strokeOpacity="0.45"
+                  strokeWidth="1.2"
+                />
+                <line
+                  x1="540"
+                  y1="0"
+                  x2="320"
+                  y2="180"
+                  stroke="#C59B27"
+                  strokeOpacity="0.45"
+                  strokeWidth="1.2"
+                />
+                <path
+                  d="M0 340 L216 177 L324 177 L540 340"
+                  fill="none"
+                  stroke="#B88928"
+                  strokeOpacity="0.6"
+                  strokeWidth="1.5"
+                />
+                <path
+                  d="M14 340 L222 184 L318 184 L526 340"
+                  fill="none"
+                  stroke="#B88928"
+                  strokeOpacity="0.28"
+                  strokeWidth="1"
+                  strokeDasharray="4 3"
+                />
               </svg>
 
-              {/* INNER WEDDING INVITATION CARD (Slides UP out of the envelope pocket in Stage 2) */}
-              <motion.div
-                initial={{ y: '18%', scale: 0.92, opacity: 0.35 }}
-                animate={
-                  stage === 0
-                    ? { y: '18%', scale: 0.92, opacity: 0.35 }
-                    : stage === 1
-                    ? { y: '5%', scale: 0.96, opacity: 0.95 }
-                    : { y: '-4%', scale: 1, opacity: 1 }
-                }
-                transition={{ duration: 0.75, ease: [0.16, 1, 0.3, 1] }}
-                className="absolute inset-x-4 sm:inset-x-12 top-3 sm:top-6 bottom-5 sm:bottom-8 z-15 rounded-xl bg-[#FBF8F1] border-2 border-[#B88928]/60 shadow-xl p-3 sm:p-6 flex flex-col items-center justify-center text-center"
-              >
-                <KhmerRoyalCrest className="w-11 h-11 sm:w-16 sm:h-16 mx-auto mb-1" />
-                <p className="font-khmer-title text-xs sm:text-sm text-[#8B6514]">
-                  {settings.invitationTitleKm || 'សិរីមង្គលអាពាហ៍ពិពាហ៍'}
-                </p>
-                <h2 className="font-khmer-title text-base sm:text-2xl text-[#2A2118] mt-0.5">
-                  <span className="gold-gradient-text">{settings.groomNameKm}</span>
-                  <span className="mx-1.5 text-[#B88928] font-en-serif italic">&amp;</span>
-                  <span className="gold-gradient-text">{settings.brideNameKm}</span>
-                </h2>
-                <p className="font-khmer-body text-xs text-[#6E5626] mt-1">
-                  {settings.weddingDateDisplayKm} · {settings.weddingTimeDisplayKm}
-                </p>
-              </motion.div>
-
-              {/* ENVELOPE LEFT & RIGHT DIAGONAL POCKET FLAPS */}
-              <div
-                className="pointer-events-none absolute inset-0 z-20"
-                style={{
-                  background:
-                    'linear-gradient(135deg, rgba(235,231,220,0.95) 0%, rgba(244,241,232,0.85) 50%, rgba(230,225,212,0.95) 100%)',
-                  clipPath: 'polygon(0 0, 48% 54%, 0 100%)',
-                }}
-              />
-              <div
-                className="pointer-events-none absolute inset-0 z-20"
-                style={{
-                  background:
-                    'linear-gradient(225deg, rgba(235,231,220,0.95) 0%, rgba(244,241,232,0.85) 50%, rgba(230,225,212,0.95) 100%)',
-                  clipPath: 'polygon(100% 0, 52% 54%, 100% 100%)',
-                }}
-              />
-
-              {/* ENVELOPE BOTTOM POCKET FLAP */}
-              <div
-                className="pointer-events-none absolute inset-0 z-20 flex flex-col justify-end items-center pb-3"
-                style={{
-                  background:
-                    'linear-gradient(to top, #EFECE2 0%, #F5F2E9 75%, #FAF8F2 100%)',
-                  clipPath: 'polygon(0 100%, 38% 54%, 62% 54%, 100% 100%)',
-                  borderTop: '1px solid rgba(184,137,40,0.2)',
-                }}
-              />
-
-              {/* Traditional Khmer Couple Under Umbrella Illustration (Bottom Right) */}
-              <div className="pointer-events-none absolute right-2.5 sm:right-8 bottom-1.5 sm:bottom-3 z-25">
-                <KhmerCoupleUmbrellaIllustration className="w-20 h-26 sm:w-32 sm:h-42" />
-              </div>
-
-              {/* Embossed Gold Foil Couple Insignia at Bottom Center */}
-              <div className="pointer-events-none absolute inset-x-0 bottom-2 sm:bottom-3.5 z-25 text-center px-16 sm:px-24">
-                <p className="font-khmer-title text-xs sm:text-base text-[#7A5813]">
+              {/* Bottom Center Royal Gold Insignia */}
+              <div className="absolute inset-x-0 bottom-2.5 sm:bottom-4 flex flex-col items-center justify-end text-center px-6">
+                <KhmerSectionDivider className="w-36 sm:w-48 h-4 opacity-85" />
+                <p className="font-khmer-title text-xs sm:text-sm text-[#7A5813] mt-0.5">
                   {settings.groomNameKm} &amp; {settings.brideNameKm}
                 </p>
+                <p className="font-khmer-body text-[10px] sm:text-xs text-[#6E5626] mt-0.5">
+                  ០៤ . ១២ . ២០២៦
+                </p>
               </div>
+            </div>
 
-              {/* 3D TRIANGULAR TOP FLAP ("Save our Date" in Gold Foil Calligraphy) */}
-              <motion.div
-                initial={{ rotateX: 0 }}
-                animate={
-                  stage >= 1
-                    ? { rotateX: 175, opacity: 0.15 }
-                    : { rotateX: 0, opacity: 1 }
-                }
-                transition={{ duration: 0.8, ease: [0.4, 0, 0.2, 1] }}
-                style={{
-                  transformOrigin: 'top center',
-                  transformStyle: 'preserve-3d',
-                  zIndex: stage >= 2 ? 10 : 30,
-                }}
-                onClick={handleOpenClick}
-                className="absolute inset-x-0 top-0 h-[62%] cursor-pointer"
-              >
-                <div
-                  className="w-full h-full relative flex flex-col items-center pt-3 sm:pt-6"
-                  style={{
-                    background:
-                      'linear-gradient(180deg, #ECE8DC 0%, #F6F3EB 45%, #F2EFE6 100%)',
-                    clipPath: 'polygon(0 0, 100% 0, 53% 96%, 50% 100%, 47% 96%)',
-                    filter: 'drop-shadow(0px 12px 14px rgba(28, 22, 14, 0.3))',
-                  }}
-                >
-                  {/* Delicate Vintage Lace Trim along top edge */}
-                  <div
-                    className="w-2/3 h-2 border-b border-dashed border-[#8B8678]/45 mb-1.5 sm:mb-2.5"
-                    aria-hidden="true"
-                  />
-
-                  {/* Gold Foil Script Calligraphy: "Save our Date" — Properly sized for mobile flap */}
-                  <div
-                    className="relative text-center select-none mt-0.5 sm:mt-1"
-                    style={{
-                      fontFamily: "'Great Vibes', 'Pinyon Script', cursive",
-                      color: '#8B6514',
-                    }}
-                  >
-                    <span className="block text-3xl sm:text-5xl leading-[1.05] text-[#8B6514]">
-                      Save
-                    </span>
-                    <span className="block text-xl sm:text-3xl leading-[1.0] text-[#9B6F18] -mt-1">
-                      our
-                    </span>
-                    <span className="block text-3xl sm:text-5xl leading-[1.05] text-[#8B6514] -mt-1">
-                      Date
-                    </span>
-                  </div>
-                </div>
-              </motion.div>
-
-              {/* BRONZE-GOLD BOTANICAL WAX SEAL AT THE FLAP VERTEX */}
+            {/* 4. 3D TOP TRIANGULAR FLAP */}
+            <motion.div
+              initial={{ rotateX: 0 }}
+              animate={
+                stage >= 1
+                  ? { rotateX: 180, opacity: 0.25 }
+                  : { rotateX: 0, opacity: 1 }
+              }
+              transition={{ duration: 0.78, ease: [0.4, 0, 0.2, 1] }}
+              style={{
+                transformOrigin: 'top center',
+                transformStyle: 'preserve-3d',
+                zIndex: stage >= 2 ? 10 : 40,
+              }}
+              onClick={handleOpenClick}
+              className="absolute inset-x-0 top-0 h-[58%] cursor-pointer"
+            >
               <div
-                onClick={handleOpenClick}
-                className="absolute left-1/2 top-[58%] -translate-x-1/2 -translate-y-1/2 z-35 cursor-pointer group"
-                title="ចុចដើម្បីបើកសំបុត្រអញ្ជើញ"
+                className="w-full h-full relative flex flex-col items-center pt-2.5 sm:pt-4 rounded-t-2xl"
+                style={{
+                  background:
+                    'linear-gradient(180deg, #FCF9F2 0%, #F4ECDC 65%, #E7D9BE 100%)',
+                  clipPath: 'polygon(0 0, 100% 0, 53% 96%, 50% 100%, 47% 96%)',
+                  filter: 'drop-shadow(0px 10px 14px rgba(42, 30, 14, 0.26))',
+                }}
               >
-                <BotanicalWaxSeal isBreaking={stage >= 1} />
+                {/* Gold Foil V-Flap Trim */}
+                <svg
+                  viewBox="0 0 540 200"
+                  preserveAspectRatio="none"
+                  className="pointer-events-none absolute inset-0 w-full h-full"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M2 2 L270 196 L538 2"
+                    fill="none"
+                    stroke="#B88928"
+                    strokeOpacity="0.7"
+                    strokeWidth="2"
+                  />
+                  <path
+                    d="M18 8 L270 184 L522 8"
+                    fill="none"
+                    stroke="#B88928"
+                    strokeOpacity="0.35"
+                    strokeWidth="1"
+                    strokeDasharray="4 3"
+                  />
+                </svg>
+
+                {/* Top Flap Crest & Save Our Date */}
+                <KhmerRoyalCrest className="w-9 h-9 sm:w-12 sm:h-12 opacity-90" />
+                <span
+                  className="block text-xl sm:text-3xl leading-tight text-[#8B6514] mt-0.5 select-none"
+                  style={{ fontFamily: "'Great Vibes', 'Cormorant Garamond', cursive" }}
+                >
+                  Save Our Date
+                </span>
               </div>
+            </motion.div>
+
+            {/* 5. 24K ROYAL KHMER GOLD WAX SEAL AT FLAP VERTEX */}
+            <div
+              onClick={handleOpenClick}
+              style={{ zIndex: 50 }}
+              className="absolute left-1/2 top-[54%] -translate-x-1/2 -translate-y-1/2 cursor-pointer group"
+              title="ចុចដើម្បីបើកសំបុត្រអញ្ជើញ"
+            >
+              <RoyalKhmerWaxSeal isBreaking={stage >= 1} />
             </div>
           </div>
 
-          {/* Cover Salutation & Open Button Below Envelope */}
+          {/* Guest Honorific Badge & Open Invitation Action Button */}
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="relative z-30 pb-2 sm:mt-4 flex flex-col items-center gap-2.5 text-center w-full max-w-xs mx-auto"
+            className="relative z-30 pb-1 sm:mt-4 flex flex-col items-center gap-2.5 text-center w-full max-w-xs mx-auto"
           >
-            <div className="flex flex-col items-center gap-0.5 text-center text-[#87522c]">
-              <p className="font-khmer-title text-sm sm:text-base">
+            {/* Formal Khmer Guest Name Plaque */}
+            <div className="w-full rounded-xl bg-[#FFFDF8]/90 border border-[#C59B27]/45 px-4 py-2.5 shadow-sm">
+              <p className="font-khmer-title text-xs sm:text-sm text-[#8B6514]">
                 សូមគោរពអញ្ជើញ
               </p>
-              <p className="font-khmer-title text-base sm:text-xl text-[#2A2118]">
+              <p className="font-khmer-title text-base sm:text-lg text-[#2A2118] mt-0.5 break-words">
                 {guestInvitation
                   ? guestInvitation.khmerName || guestInvitation.englishName
                   : 'ភ្ញៀវកិត្តិយស'}
@@ -442,7 +436,7 @@ export function EnvelopeOpening({
                 type="button"
                 onClick={handleOpenClick}
                 disabled={stage !== 0}
-                className="group w-full inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-full bg-foil text-[#FFFDF9] font-khmer-body font-semibold text-base shadow-foil hover:brightness-105 active:scale-[0.99] transition-all duration-150 cursor-pointer border border-[#E6CFA0]/40"
+                className="group w-full inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-full bg-foil text-[#FFFDF9] font-khmer-body font-semibold text-base shadow-foil hover:brightness-105 active:scale-[0.99] transition-all duration-150 cursor-pointer border border-[#E6CFA0]/50"
               >
                 <MailOpen className="w-5 h-5 shrink-0" />
                 <span>

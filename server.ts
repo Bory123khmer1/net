@@ -193,7 +193,7 @@ export function getDefaultSettings(): WeddingSettings {
       'យើងខ្ញុំមានកិត្តិយសសូមគោរពអញ្ជើញ ឯកឧត្តម លោកជំទាវ អ្នកឧកញ៉ា ឧកញ៉ា លោក លោកស្រី អ្នកនាងកញ្ញា អញ្ជើញចូលរួមជាអធិបតី និងជាភ្ញៀវកិត្តិយស ដើម្បីប្រសិទ្ធពរជ័យ សិរីសួស្តី ជ័យមង្គល ក្នុងពិធីមង្គលអាពាហ៍ពិពាហ៍របស់យើងខ្ញុំទាំងពីរ។',
     invitationMessageEn:
       'With joyful hearts and highest respect, we cordially invite Your Excellency, Lok Chumteav, Oknha, Ladies and Gentlemen to honor us with your presence and blessings at our wedding celebration.',
-    backgroundMusicUrl: 'https://www.youtube.com/watch?v=Trjrj_fQnIM&list=RDTrjrj_fQnIM&start_radio=1',
+    backgroundMusicUrl: 'https://www.youtube.com/watch?v=MOAYZjAarCU&list=RDMOAYZjAarCU&start_radio=1',
     backgroundMusicTitle: 'បទចម្រៀងអាពាហ៍ពិពាហ៍ — ខេង សីលា & សុឹង ផាណេត',
     heroPhotoUrl: '/images/couple-6.jpg',
     galleryPhotos: [
@@ -239,6 +239,55 @@ export function getDefaultSettings(): WeddingSettings {
         captionEn: 'Commemorative Portrait in Phnom Penh Park Plaza',
         aspectRatio: '3:4',
       },
+      {
+        id: 'gal-7',
+        url: '/images/photo_2026-11-09_22-27-41.jpg',
+        captionKm: 'ខេង សីលា និង សុឹង ផាណេត — កម្រងរូបភាពអនុស្សាវរីយ៍ទី ៧',
+        captionEn: 'Kheng Sila & Sueng Phanet — Pre-Wedding Portrait 7',
+        aspectRatio: '3:4',
+      },
+      {
+        id: 'gal-8',
+        url: '/images/photo_2026-11-09_22-27-44.jpg',
+        captionKm: 'ខេង សីលា និង សុឹង ផាណេត — កម្រងរូបភាពអនុស្សាវរីយ៍ទី ៨',
+        captionEn: 'Kheng Sila & Sueng Phanet — Pre-Wedding Portrait 8',
+        aspectRatio: '3:4',
+      },
+      {
+        id: 'gal-9',
+        url: '/images/photo_2026-11-09_22-27-47.jpg',
+        captionKm: 'ខេង សីលា និង សុឹង ផាណេត — កម្រងរូបភាពអនុស្សាវរីយ៍ទី ៩',
+        captionEn: 'Kheng Sila & Sueng Phanet — Pre-Wedding Portrait 9',
+        aspectRatio: '3:4',
+      },
+      {
+        id: 'gal-10',
+        url: '/images/photo_2026-11-09_22-27-48.jpg',
+        captionKm: 'ខេង សីលា និង សុឹង ផាណេត — កម្រងរូបភាពអនុស្សាវរីយ៍ទី ១០',
+        captionEn: 'Kheng Sila & Sueng Phanet — Pre-Wedding Portrait 10',
+        aspectRatio: '3:4',
+      },
+      {
+        id: 'gal-11',
+        url: '/images/photo_2026-11-09_22-27-49.jpg',
+        captionKm: 'ខេង សីលា និង សុឹង ផាណេត — កម្រងរូបភាពអនុស្សាវរីយ៍ទី ១១',
+        captionEn: 'Kheng Sila & Sueng Phanet — Pre-Wedding Portrait 11',
+        aspectRatio: '3:4',
+      },
+      {
+        id: 'gal-12',
+        url: '/images/photo_2026-11-09_22-27-50.jpg',
+        captionKm: 'ខេង សីលា និង សុឹង ផាណេត — កម្រងរូបភាពអនុស្សាវរីយ៍ទី ១២',
+        captionEn: 'Kheng Sila & Sueng Phanet — Pre-Wedding Portrait 12',
+        aspectRatio: '3:4',
+      },
+      {
+        id: 'gal-13',
+        url: '/images/photo_2026-11-09_22-27-51.jpg',
+        captionKm: 'ខេង សីលា និង សុឹង ផាណេត — កម្រងរូបភាពអនុស្សាវរីយ៍ទី ១៣',
+        captionEn: 'Kheng Sila & Sueng Phanet — Pre-Wedding Portrait 13',
+        aspectRatio: '3:4',
+      },
     ],
     schedule: [
       {
@@ -261,12 +310,12 @@ export function getDefaultSettings(): WeddingSettings {
       },
       {
         id: 'sch-3',
-        timeKm: 'ម៉ោង ៦:៣០ ល្ងាច',
-        timeEn: '6:30 PM',
-        titleKm: 'ពិធីកាត់នំអាពាហ៍ពិពាហ៍ និងលើកកែវជូនពរជ័យ',
-        titleEn: 'Cake Cutting & Champagne Toast',
-        descriptionKm: 'គូស្វាមីភរិយាថ្មីឡើងថ្លែងអំណរគុណ និងទទួលពរជ័យពីភ្ញៀវកិត្តិយស',
-        descriptionEn: 'Words of gratitude and celebratory toast with honored guests',
+        timeKm: 'ម៉ោង ៧:០០ ល្ងាច',
+        timeEn: '7:00 PM',
+        titleKm: 'កម្មវិធីរាំលេងកម្សាន្ត និងសប្បាយរីករាយ',
+        titleEn: 'Dancing & Entertainment',
+        descriptionKm: 'សូមអញ្ជើញភ្ញៀវកិត្តិយសទាំងអស់ចូលរួមរាំលេងកម្សាន្ត និងអបអរសាទរសុភមង្គលរបស់គូស្វាមីភរិយាថ្មី ក្នុងបរិយាកាសសប្បាយរីករាយ និងស្និទ្ធស្នាល',
+        descriptionEn: 'All honored guests are warmly invited to join the dance, celebrate, and share joyful moments with the newlyweds.',
       },
     ],
     themePrimaryGold: '#B88928',
@@ -331,7 +380,10 @@ function loadDb(): DatabaseSchema {
         ...defaults,
         ...(raw.WeddingSettings || {}),
       };
-      if (!loadedSettings.backgroundMusicUrl) {
+      if (
+        !loadedSettings.backgroundMusicUrl ||
+        loadedSettings.backgroundMusicUrl.includes('Trjrj_fQnIM')
+      ) {
         loadedSettings.backgroundMusicUrl = defaults.backgroundMusicUrl;
       }
       if (!loadedSettings.googleMapsUrl) {
@@ -350,13 +402,23 @@ function loadDb(): DatabaseSchema {
       }
       if (
         !Array.isArray(loadedSettings.galleryPhotos) ||
-        loadedSettings.galleryPhotos.length < 6 ||
+        loadedSettings.galleryPhotos.length < 13 ||
         loadedSettings.galleryPhotos.some(
           (p) => p.url?.startsWith('/src/assets/') || p.url?.startsWith('/uploads/')
         ) ||
         loadedSettings.galleryPhotos[0]?.url === '/images/couple-1.jpg'
       ) {
         loadedSettings.galleryPhotos = defaults.galleryPhotos;
+      }
+      if (
+        !Array.isArray(loadedSettings.schedule) ||
+        loadedSettings.schedule.some(
+          (s) =>
+            s.timeKm === 'ម៉ោង ៦:៣០ ល្ងាច' ||
+            s.titleKm?.includes('ពិធីកាត់នំអាពាហ៍ពិពាហ៍')
+        )
+      ) {
+        loadedSettings.schedule = defaults.schedule;
       }
 
       const defaultAdminId = process.env.ADMIN_INITIAL_USERNAME || '786454995';
@@ -765,7 +827,7 @@ app.get('/api/public/wedding', async (_req: Request, res: Response) => {
         gasHero.startsWith('/src/assets/') ||
         gasHero === '/images/couple-1.jpg';
       const useDefaultGallery =
-        gasGallery.length < 6 ||
+        gasGallery.length < 13 ||
         gasGallery.some(
           (p: any) =>
             !p?.url ||
@@ -781,8 +843,10 @@ app.get('/api/public/wedding', async (_req: Request, res: Response) => {
         brideNameKm: gasRes.data.settings.brideNameKm || 'សុឹង ផាណេត',
         coupleNameEn: gasRes.data.settings.coupleNameEn || 'KHENG SILA & SUENG PHANET',
         backgroundMusicUrl:
-          gasRes.data.settings.backgroundMusicUrl ||
-          'https://www.youtube.com/watch?v=Trjrj_fQnIM&list=RDTrjrj_fQnIM&start_radio=1',
+          !gasRes.data.settings.backgroundMusicUrl ||
+          String(gasRes.data.settings.backgroundMusicUrl).includes('Trjrj_fQnIM')
+            ? defaults.backgroundMusicUrl
+            : gasRes.data.settings.backgroundMusicUrl,
         googleMapsUrl:
           gasRes.data.settings.googleMapsUrl ||
           db.WeddingSettings.googleMapsUrl ||
@@ -793,6 +857,7 @@ app.get('/api/public/wedding', async (_req: Request, res: Response) => {
           defaults.googleMapsEmbedUrl,
         heroPhotoUrl: useDefaultHero ? defaults.heroPhotoUrl : gasHero,
         galleryPhotos: useDefaultGallery ? defaults.galleryPhotos : gasGallery,
+        schedule: defaults.schedule,
       };
       if (Array.isArray(gasRes.data.wishes)) {
         db.WeddingWishes = gasRes.data.wishes;
@@ -1050,15 +1115,70 @@ app.post('/api/public/rsvp', async (req: Request, res: Response) => {
   );
   saveDb(db);
 
+  const formattedTime = formatPhnomPenhTime();
+  const displayGuestName = guest.khmerName || guest.englishName;
+  const statusKm =
+    cleanStatus === 'Confirmed'
+      ? '✅ អញ្ជើញចូលរួម (Confirmed)'
+      : '❌ មិនបានចូលរួម (Declined)';
+  const attendanceKm = cleanStatus === 'Confirmed' ? `${finalAttendees} នាក់` : 'មិនបានចូលរួម (0 នាក់)';
+
+  const tgText = [
+    '💍 ការបញ្ជាក់ការចូលរួម (RSVP)',
+    '━━━━━━━━━━━━━━━━━━',
+    `👤 ឈ្មោះភ្ញៀវ៖ ${displayGuestName}`,
+    `📌 ស្ថានភាព៖ ${statusKm}`,
+    `👥 ចំនួនអ្នកចូលរួម៖ ${attendanceKm}`,
+    cleanMessage ? `💬 សារជូនពរ៖ «${cleanMessage}»` : null,
+    '━━━━━━━━━━━━━━━━━━',
+    `🕒 ម៉ោង៖ ${formattedTime}`,
+    `💒 ពិធីមង្គលការ៖ ${db.WeddingSettings.groomNameKm} & ${db.WeddingSettings.brideNameKm}`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const gasReadableNote = [
+    cleanMessage ? `«${cleanMessage}»` : 'មិនមានសារបន្ថែម',
+    '━━━━━━━━━━━━━━━━━━',
+    '🇰🇭 សង្ខេបព័ត៌មានការចូលរួម (RSVP)៖',
+    `👤 ឈ្មោះភ្ញៀវ៖ ${displayGuestName}`,
+    `📌 ការឆ្លើយតប៖ ${statusKm}`,
+    `👥 ចំនួនអ្នកចូលរួម៖ ${attendanceKm}`,
+    cleanMessage ? `💬 សារជូនពរ៖ «${cleanMessage}»` : null,
+    `💒 ពិធីមង្គលការ៖ ${db.WeddingSettings.groomNameKm} & ${db.WeddingSettings.brideNameKm}`,
+    '━━━━━━━━━━━━━━━━━━',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
   let gasHandledTelegram = false;
   if (secrets.gasWebAppUrl) {
-    const gasRes = await callGoogleAppsScript(isUpdate ? 'updateRSVP' : 'submitRSVP', {
+    let gasRes = await callGoogleAppsScript(isUpdate ? 'updateRSVP' : 'submitRSVP', {
       invitationToken: guest.invitationToken,
       slug: guest.slug,
       status: cleanStatus,
       attendeeCount: finalAttendees,
-      message: cleanMessage,
+      message: gasReadableNote,
+      cleanMessage,
+      customTelegramText: tgText,
     });
+    if (!gasRes.ok) {
+      await callGoogleAppsScript('createGuest', {
+        guest: {
+          ...guest,
+          personalizedUrl: `/invitation/${guest.slug}`,
+        },
+      });
+      gasRes = await callGoogleAppsScript('submitRSVP', {
+        invitationToken: guest.invitationToken,
+        slug: guest.slug,
+        status: cleanStatus,
+        attendeeCount: finalAttendees,
+        message: gasReadableNote,
+        cleanMessage,
+        customTelegramText: tgText,
+      });
+    }
     if (gasRes.ok && gasRes.data?.telegramNotified) {
       gasHandledTelegram = true;
     }
@@ -1066,22 +1186,6 @@ app.post('/api/public/rsvp', async (req: Request, res: Response) => {
 
   let telegramNotified = gasHandledTelegram;
   if (!gasHandledTelegram) {
-    const formattedTime = formatPhnomPenhTime();
-    const displayGuestName = guest.khmerName || guest.englishName;
-    const statusLabel = cleanStatus === 'Confirmed' ? 'CONFIRMED' : 'DECLINED';
-    const tgText = [
-      '💍 NEW RSVP',
-      '',
-      `👤 Guest: ${displayGuestName}`,
-      `✅ Status: ${statusLabel}`,
-      `👥 Attendees: ${finalAttendees}`,
-      cleanMessage ? `💬 Message: ${cleanMessage}` : null,
-      `🕒 Time: ${formattedTime}`,
-      `📌 Event: ${db.WeddingSettings.coupleNameEn}`,
-    ]
-      .filter(Boolean)
-      .join('\n');
-
     const tgResult = await dispatchTelegramMessage(db, tgText, false);
     telegramNotified = tgResult.ok;
   }
@@ -1094,12 +1198,11 @@ app.post('/api/public/rsvp', async (req: Request, res: Response) => {
 });
 
 app.post('/api/public/wishes', async (req: Request, res: Response) => {
-  const { guestName, message, guestId, guestSlug, invitationUrl } = req.body || {};
+  const { guestName, message, guestId, guestSlug } = req.body || {};
   const cleanName = String(guestName || '').trim().slice(0, 120);
   const cleanMessage = String(message || '').trim().slice(0, 1000);
   const cleanGuestId = String(guestId || 'PUBLIC_VISITOR').trim();
   const cleanSlug = String(guestSlug || '').trim();
-  const cleanUrl = String(invitationUrl || '').trim();
 
   if (!cleanName || !cleanMessage) {
     res.status(400).json({
@@ -1159,6 +1262,28 @@ app.post('/api/public/wishes', async (req: Request, res: Response) => {
   );
   saveDb(db);
 
+  const formattedTime = formatPhnomPenhTime();
+  const tgText = [
+    '💌 សារជូនពរថ្មី (Wedding Wish)',
+    '━━━━━━━━━━━━━━━━━━',
+    `👤 ឈ្មោះភ្ញៀវ៖ ${cleanName}`,
+    '💬 សារជូនពរ៖',
+    `«${cleanMessage}»`,
+    '━━━━━━━━━━━━━━━━━━',
+    `🕒 ម៉ោង៖ ${formattedTime}`,
+    `💒 ពិធីមង្គលការ៖ ${db.WeddingSettings.groomNameKm} & ${db.WeddingSettings.brideNameKm}`,
+  ].join('\n');
+
+  const gasReadableGuestId = [
+    'ភ្ញៀវកិត្តិយស',
+    '━━━━━━━━━━━━━━━━━━',
+    '🇰🇭 សារជូនពរថ្មីពីភ្ញៀវកិត្តិយស៖',
+    `👤 ឈ្មោះភ្ញៀវ៖ ${cleanName}`,
+    `💬 សារជូនពរ៖ «${cleanMessage}»`,
+    `💒 ពិធីមង្គលការ៖ ${db.WeddingSettings.groomNameKm} & ${db.WeddingSettings.brideNameKm}`,
+    '━━━━━━━━━━━━━━━━━━',
+  ].join('\n');
+
   const secrets = loadRuntimeSecrets();
   let gasHandledTelegram = false;
 
@@ -1166,9 +1291,11 @@ app.post('/api/public/wishes', async (req: Request, res: Response) => {
     const gasRes = await callGoogleAppsScript('submitWeddingWish', {
       guestName: cleanName,
       message: cleanMessage,
-      guestId: cleanGuestId,
+      guestId: gasReadableGuestId,
+      cleanGuestId,
       guestSlug: cleanSlug,
-      invitationUrl: cleanUrl,
+      invitationUrl: '',
+      customTelegramText: tgText,
     });
     if (gasRes.ok && gasRes.data?.telegramNotified) {
       gasHandledTelegram = true;
@@ -1177,20 +1304,6 @@ app.post('/api/public/wishes', async (req: Request, res: Response) => {
 
   let telegramNotified = gasHandledTelegram;
   if (!gasHandledTelegram) {
-    const formattedTime = formatPhnomPenhTime();
-    const tgText = [
-      '💌 NEW WEDDING WISH',
-      '',
-      `👤 Guest: ${cleanName}`,
-      `🆔 Guest ID: ${cleanGuestId}`,
-      cleanUrl ? `🔗 Invitation: ${cleanUrl}` : null,
-      `💬 Message: ${cleanMessage}`,
-      `🕒 Time: ${formattedTime}`,
-      `📌 Event: ${db.WeddingSettings.coupleNameEn}`,
-    ]
-      .filter(Boolean)
-      .join('\n');
-
     const tgResult = await dispatchTelegramMessage(db, tgText, false);
     telegramNotified = tgResult.ok;
   }
@@ -1975,13 +2088,13 @@ app.post('/api/admin/telegram/test', requireAdminAuth, async (_req: Request, res
   const db = loadDb();
   const formattedTime = formatPhnomPenhTime();
   const testMessage = [
-    '🔔 TELEGRAM NOTIFICATION TEST',
-    '',
-    `👰‍♀️🤵‍♂️ ${db.WeddingSettings.groomNameKm} & ${db.WeddingSettings.brideNameKm}`,
-    `📌 Event: ${db.WeddingSettings.coupleNameEn}`,
-    `📅 Date: ${db.WeddingSettings.weddingDateDisplayEn} (${db.WeddingSettings.weddingTimeDisplayEn})`,
-    `🕒 Time: ${formattedTime}`,
-    '✅ Your wedding website Telegram Bot integration is working properly!',
+    '🔔 សារសាកល្បងប្រព័ន្ធ Telegram Bot',
+    '━━━━━━━━━━━━━━━━━━',
+    `💒 ពិធីមង្គលការ៖ ${db.WeddingSettings.groomNameKm} & ${db.WeddingSettings.brideNameKm}`,
+    `📅 កាលបរិច្ឆេទ៖ ${db.WeddingSettings.weddingDateDisplayKm} (${db.WeddingSettings.weddingTimeDisplayKm})`,
+    `🕒 ម៉ោងសាកល្បង៖ ${formattedTime}`,
+    '━━━━━━━━━━━━━━━━━━',
+    '✅ ប្រព័ន្ធជូនដំណឹង Telegram Bot ដំណើរការបានយ៉ាងល្អ!',
   ].join('\n');
 
   const result = await dispatchTelegramMessage(db, testMessage, true);

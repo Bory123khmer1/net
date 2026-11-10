@@ -28,7 +28,7 @@ export function extractYouTubeVideoId(url: string): string | null {
 }
 
 const DEFAULT_YOUTUBE_URL =
-  'https://www.youtube.com/watch?v=Trjrj_fQnIM&list=RDTrjrj_fQnIM&start_radio=1';
+  'https://www.youtube.com/watch?v=MOAYZjAarCU&list=RDMOAYZjAarCU&start_radio=1';
 
 class WeddingAudioController {
   private audioEl: HTMLAudioElement | null = null;
@@ -65,7 +65,9 @@ class WeddingAudioController {
   }
 
   public setSourceUrl(url: string) {
-    const trimmed = (url || '').trim() || DEFAULT_YOUTUBE_URL;
+    const raw = (url || '').trim();
+    const trimmed =
+      !raw || raw.includes('Trjrj_fQnIM') ? DEFAULT_YOUTUBE_URL : raw;
     if (trimmed === this.currentUrl && (this.ytPlayer || this.audioEl)) {
       return;
     }

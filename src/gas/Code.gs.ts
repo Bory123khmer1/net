@@ -539,12 +539,13 @@ function configureTelegramProperties(payload) {
 function testTelegramConnection() {
   const now = Utilities.formatDate(new Date(), Session.getScriptTimeZone() || 'Asia/Phnom_Penh', 'hh:mm a');
   const testMsg =
-    '🔔 TELEGRAM BOT TEST SUCCESSFUL\\n\\n' +
-    '📌 Event: KHENG SILA & SUENG PHANET\\n' +
-    '👰‍♀️🤵‍♂️ ខេង សីលា & សុឹង ផាណេត\\n' +
-    '📅 Date: Friday, December 4, 2026 (5:00 PM)\\n' +
-    '🕒 Tested at: ' + now + '\\n' +
-    '✅ Your Google Sheets + Apps Script + Telegram Bot pipeline is active!';
+    '🔔 សារសាកល្បងប្រព័ន្ធ Telegram Bot\\n' +
+    '━━━━━━━━━━━━━━━━━━\\n' +
+    '💒 ពិធីមង្គលការ៖ ខេង សីលា & សុឹង ផាណេត\\n' +
+    '📅 កាលបរិច្ឆេទ៖ ថ្ងៃសុក្រ ទី០៤ ខែធ្នូ ឆ្នាំ២០២៦ (ម៉ោង ៥:០០ ល្ងាច)\\n' +
+    '🕒 ម៉ោងសាកល្បង៖ ' + now + '\\n' +
+    '━━━━━━━━━━━━━━━━━━\\n' +
+    '✅ ប្រព័ន្ធ Google Sheets + Apps Script + Telegram Bot ដំណើរការបានយ៉ាងល្អ!';
   return sendTelegramNotification(testMsg, true);
 }
 
@@ -609,9 +610,8 @@ function sendTelegramNotification(text, forceSend) {
 function submitWeddingWish(payload) {
   const guestName = String(payload.guestName || '').trim();
   const message = String(payload.message || '').trim();
-  const guestId = String(payload.guestId || 'PUBLIC_VISITOR').trim();
+  const guestId = String(payload.cleanGuestId || payload.guestId || 'PUBLIC_VISITOR').trim();
   const guestSlug = String(payload.guestSlug || '').trim();
-  const invitationUrl = String(payload.invitationUrl || '').trim();
 
   if (!guestName || !message) {
     return { ok: false, error: 'Guest name and wish message are required.' };
@@ -631,16 +631,17 @@ function submitWeddingWish(payload) {
   sheet.appendRow([wishId, guestId, guestName, guestSlug, message, status, now.toISOString()]);
   logActivity('SUBMIT_WISH', guestName, 'SUCCESS', 'Saved wish ' + wishId + ' (' + guestId + ')');
 
-  // 2. Send Telegram notification automatically
+  // 2. Send Telegram notification automatically in clean Khmer format
   const formattedTime = Utilities.formatDate(now, Session.getScriptTimeZone() || 'Asia/Phnom_Penh', 'hh:mm a');
-  const tgText =
-    '💌 NEW WEDDING WISH\\n\\n' +
-    '👤 Guest: ' + guestName + '\\n' +
-    '🆔 Guest ID: ' + guestId + '\\n' +
-    (invitationUrl ? '🔗 Link: ' + invitationUrl + '\\n' : '') +
-    '💬 Message: ' + message + '\\n' +
-    '🕒 Time: ' + formattedTime + '\\n' +
-    '📌 Event: KHENG SILA & SUENG PHANET';
+  const tgText = payload.customTelegramText ? String(payload.customTelegramText) : (
+    '💌 សារជូនពរថ្មី (Wedding Wish)\\n' +
+    '━━━━━━━━━━━━━━━━━━\\n' +
+    '👤 ឈ្មោះភ្ញៀវ៖ ' + guestName + '\\n' +
+    '💬 សារជូនពរ៖\\n«' + message + '»\\n' +
+    '━━━━━━━━━━━━━━━━━━\\n' +
+    '🕒 ម៉ោង៖ ' + formattedTime + '\\n' +
+    '💒 ពិធីមង្គលការ៖ ខេង សីលា & សុឹង ផាណេត'
+  );
 
   const tgResult = sendTelegramNotification(tgText, false);
 
@@ -664,7 +665,7 @@ function submitOrUpdateRsvp(payload) {
   const slug = String(payload.slug || '').trim();
   const status = String(payload.status || '').trim();
   const attendeeCount = Number(payload.attendeeCount || 0);
-  const message = String(payload.message || '').trim();
+  const message = String(payload.cleanMessage !== undefined ? payload.cleanMessage : (payload.message || '')).trim();
 
   if (status !== 'Confirmed' && status !== 'Declined') {
     return { ok: false, error: 'Invalid RSVP status.' };
@@ -748,17 +749,21 @@ function submitOrUpdateRsvp(payload) {
 
   logActivity('SUBMIT_RSVP', guestObj.khmerName || guestObj.englishName, 'SUCCESS', 'RSVP ' + status + ' (' + finalCount + ' attendees)');
 
-  // 2. Send Telegram Notification
+  // 2. Send Telegram Notification in clean Khmer format
   const formattedTime = Utilities.formatDate(now, Session.getScriptTimeZone() || 'Asia/Phnom_Penh', 'hh:mm a');
-  const tgStatus = status === 'Confirmed' ? 'CONFIRMED' : 'DECLINED';
-  const tgText =
-    '💍 NEW RSVP\\n\\n' +
-    '👤 Guest: ' + (guestObj.khmerName || guestObj.englishName) + '\\n' +
-    '✅ Status: ' + tgStatus + '\\n' +
-    '👥 Attendees: ' + finalCount + '\\n' +
-    (message ? '💬 Note: ' + message + '\\n' : '') +
-    '🕒 Time: ' + formattedTime + '\\n' +
-    '📌 Event: KHENG SILA & SUENG PHANET';
+  const tgStatus = status === 'Confirmed' ? '✅ អញ្ជើញចូលរួម (Confirmed)' : '❌ មិនបានចូលរួម (Declined)';
+  const tgAttendees = status === 'Confirmed' ? (finalCount + ' នាក់') : 'មិនបានចូលរួម (0 នាក់)';
+  const tgText = payload.customTelegramText ? String(payload.customTelegramText) : (
+    '💍 ការបញ្ជាក់ការចូលរួម (RSVP)\\n' +
+    '━━━━━━━━━━━━━━━━━━\\n' +
+    '👤 ឈ្មោះភ្ញៀវ៖ ' + (guestObj.khmerName || guestObj.englishName) + '\\n' +
+    '📌 ស្ថានភាព៖ ' + tgStatus + '\\n' +
+    '👥 ចំនួនអ្នកចូលរួម៖ ' + tgAttendees + '\\n' +
+    (message ? '💬 សារជូនពរ៖ «' + message + '»\\n' : '') +
+    '━━━━━━━━━━━━━━━━━━\\n' +
+    '🕒 ម៉ោង៖ ' + formattedTime + '\\n' +
+    '💒 ពិធីមង្គលការ៖ ខេង សីលា & សុឹង ផាណេត'
+  );
 
   const tgResult = sendTelegramNotification(tgText, false);
 

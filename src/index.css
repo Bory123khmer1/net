@@ -100,7 +100,24 @@
   }
 }
 
+@keyframes sarserei-marquee-ltr {
+  0% {
+    transform: translate3d(-50%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
 .photo-marquee-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  backface-visibility: hidden;
+  animation: sarserei-marquee-ltr 42s linear infinite;
+}
+
+.photo-marquee-track-rtl {
   display: flex;
   width: max-content;
   will-change: transform;
@@ -109,7 +126,9 @@
 }
 
 .photo-marquee:hover .photo-marquee-track,
-.photo-marquee[data-paused="true"] .photo-marquee-track {
+.photo-marquee:hover .photo-marquee-track-rtl,
+.photo-marquee[data-paused="true"] .photo-marquee-track,
+.photo-marquee[data-paused="true"] .photo-marquee-track-rtl {
   animation-play-state: paused;
 }
 

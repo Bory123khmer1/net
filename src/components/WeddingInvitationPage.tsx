@@ -299,7 +299,7 @@ export function WeddingInvitationPage() {
           type: 'success',
           text:
             rsvpStatusChoice === 'Confirmed'
-              ? 'សូមអរគុណ! ការបញ្ជាក់ចូលរួម (RSVP) របស់លោកអ្នកត្រូវបានរក្សាទុកចូលក្នុង Google Sheets រួចរាល់។'
+              ? 'សូមអរគុណសម្រាប់ការជូនដំណឹងរបស់លោកអ្នក។'
               : 'សូមអរគុណសម្រាប់ការជូនដំណឹងរបស់លោកអ្នក។',
         });
       } else {
@@ -752,70 +752,75 @@ export function WeddingInvitationPage() {
             <KhmerSectionDivider className="w-36 h-5 mx-auto mt-1" />
           </div>
 
-          {/* Continuous Auto-Scrolling Photo Marquee */}
-          <div className="photo-marquee relative overflow-clip py-1.5">
-            <div className="photo-marquee-track">
-              <ul className="flex">
-                {galleryList.map((photo, idx) => (
-                  <li
-                    key={`marquee-a-${photo.id || idx}`}
-                    className="mr-2.5 w-[56vw] max-w-[14rem] shrink-0"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setLightboxIndex(idx)}
-                      aria-label={`Open gallery photo ${idx + 1}`}
-                      className="block w-full overflow-clip rounded-xl aspect-[4/5] border border-[#B88928]/35 shadow-sm group cursor-pointer bg-[#EFE6D5]"
-                    >
-                      <ResilientImage
-                        src={photo.url}
-                        alt={photo.captionKm}
-                        className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500"
-                      />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              <ul className="flex" aria-hidden="true">
-                {galleryList.map((photo, idx) => (
-                  <li
-                    key={`marquee-b-${photo.id || idx}`}
-                    className="mr-2.5 w-[56vw] max-w-[14rem] shrink-0"
-                  >
-                    <button
-                      type="button"
-                      tabIndex={-1}
-                      onClick={() => setLightboxIndex(idx)}
-                      className="block w-full overflow-clip rounded-xl aspect-[4/5] border border-[#B88928]/35 shadow-sm group cursor-pointer bg-[#EFE6D5]"
-                    >
-                      <ResilientImage
-                        src={photo.url}
-                        alt=""
-                        className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500"
-                      />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
+          {/* 4-Row Continuous Horizontal Sliding Photo Marquee (No Static Grid Below) */}
+          <div className="space-y-2.5">
+            {[0, 1, 2, 3].map((rowIndex) => {
+              const offset = (rowIndex * 3) % Math.max(galleryList.length, 1);
+              const rotatedPhotos = [
+                ...galleryList.slice(offset),
+                ...galleryList.slice(0, offset),
+              ].map((photo, i) => ({
+                photo,
+                originalIndex: (offset + i) % galleryList.length,
+              }));
+              const isReverseRow = rowIndex % 2 === 1;
 
-          {/* Clean 2-Column Portrait Grid (Unobscured Photos on Mobile) */}
-          <div className="px-3.5 mt-3 grid grid-cols-2 gap-2.5">
-            {galleryList.map((photo, idx) => (
-              <button
-                key={`grid-${photo.id || idx}`}
-                type="button"
-                onClick={() => setLightboxIndex(idx)}
-                className="group relative overflow-hidden rounded-xl aspect-[4/5] border border-[#B88928]/30 bg-[#EFE6D5] shadow-xs cursor-pointer"
-              >
-                <ResilientImage
-                  src={photo.url}
-                  alt={photo.captionKm}
-                  className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500"
-                />
-              </button>
-            ))}
+              return (
+                <div
+                  key={`gallery-marquee-row-${rowIndex}`}
+                  className="photo-marquee relative overflow-clip py-0.5"
+                >
+                  <div
+                    className={
+                      isReverseRow ? 'photo-marquee-track-rtl' : 'photo-marquee-track'
+                    }
+                  >
+                    <ul className="flex">
+                      {rotatedPhotos.map(({ photo, originalIndex }, idx) => (
+                        <li
+                          key={`marquee-row-${rowIndex}-a-${photo.id || idx}`}
+                          className="mr-2.5 w-[44vw] sm:w-[13rem] max-w-[13rem] shrink-0"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => setLightboxIndex(originalIndex)}
+                            aria-label={`Open gallery photo ${originalIndex + 1}`}
+                            className="block w-full overflow-clip rounded-xl aspect-[4/5] border border-[#B88928]/35 shadow-sm group cursor-pointer bg-[#EFE6D5]"
+                          >
+                            <ResilientImage
+                              src={photo.url}
+                              alt={photo.captionKm}
+                              className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500"
+                            />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                    <ul className="flex" aria-hidden="true">
+                      {rotatedPhotos.map(({ photo, originalIndex }, idx) => (
+                        <li
+                          key={`marquee-row-${rowIndex}-b-${photo.id || idx}`}
+                          className="mr-2.5 w-[44vw] sm:w-[13rem] max-w-[13rem] shrink-0"
+                        >
+                          <button
+                            type="button"
+                            tabIndex={-1}
+                            onClick={() => setLightboxIndex(originalIndex)}
+                            className="block w-full overflow-clip rounded-xl aspect-[4/5] border border-[#B88928]/35 shadow-sm group cursor-pointer bg-[#EFE6D5]"
+                          >
+                            <ResilientImage
+                              src={photo.url}
+                              alt=""
+                              className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-500"
+                            />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              );
+            })}
           </div>
 
           {/* Full-Screen Lightbox Modal */}
@@ -1081,7 +1086,7 @@ export function WeddingInvitationPage() {
               {/* Optional Note */}
               <div className="grid gap-1.5">
                 <label className="text-xs sm:text-sm font-khmer-body font-medium text-[#2A2118]">
-                  {lang === 'km' ? 'សារបន្ថែម (មិនบังคับ)' : 'Note (optional)'}
+                  {lang === 'km' ? 'សារបន្ថែម' : 'Note (optional)'}
                 </label>
                 <textarea
                   rows={2}
