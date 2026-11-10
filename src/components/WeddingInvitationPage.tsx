@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import {
   Calendar,
@@ -9,11 +9,14 @@ import {
   ExternalLink,
   Heart,
   MapPin,
+  RotateCcw,
   Send,
   Sparkles,
   Users,
   X,
   XCircle,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 import type {
   Language,
@@ -103,8 +106,49 @@ export function WeddingInvitationPage() {
     text: string;
   } | null>(null);
 
-  // Lightbox index state
+  // Lightbox index, zoom, pan & swipe state
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [lightboxZoom, setLightboxZoom] = useState<number>(1);
+  const [lightboxPan, setLightboxPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [swipeOffsetX, setSwipeOffsetX] = useState<number>(0);
+  const [isDraggingLightbox, setIsDraggingLightbox] = useState<boolean>(false);
+
+  const gestureRef = useRef<{
+    startX: number;
+    startY: number;
+    lastPanX: number;
+    lastPanY: number;
+    isPointerDown: boolean;
+    initialPinchDistance: number | null;
+    initialPinchZoom: number;
+    lastTapTime: number;
+  }>({
+    startX: 0,
+    startY: 0,
+    lastPanX: 0,
+    lastPanY: 0,
+    isPointerDown: false,
+    initialPinchDistance: null,
+    initialPinchZoom: 1,
+    lastTapTime: 0,
+  });
+
+  const resetLightboxTransform = () => {
+    setLightboxZoom(1);
+    setLightboxPan({ x: 0, y: 0 });
+    setSwipeOffsetX(0);
+    setIsDraggingLightbox(false);
+  };
+
+  const openLightboxAt = (index: number) => {
+    resetLightboxTransform();
+    setLightboxIndex(index);
+  };
+
+  const closeLightbox = () => {
+    resetLightboxTransform();
+    setLightboxIndex(null);
+  };
 
   useEffect(() => {
     let mounted = true;
@@ -366,6 +410,87 @@ export function WeddingInvitationPage() {
     }
   };
 
+  const galleryList =
+    settings?.galleryPhotos && settings.galleryPhotos.length > 0
+      ? settings.galleryPhotos
+      : [
+          {
+            id: 'photo-1',
+            url: '/images/couple-1.jpg',
+            captionKm: 'ខេង សីលា & ស៊ឹង ផាណេត',
+            captionEn: 'Kheng Sila & Sueng Phanet',
+          },
+        ];
+
+  const goPrevPhoto = () => {
+    if (lightboxIndex === null || galleryList.length === 0) return;
+    resetLightboxTransform();
+    setLightboxIndex((lightboxIndex - 1 + galleryList.length) % galleryList.length);
+  };
+
+  const goNextPhoto = () => {
+    if (lightboxIndex === null || galleryList.length === 0) return;
+    resetLightboxTransform();
+    setLightboxIndex((lightboxIndex + 1) % galleryList.length);
+  };
+
+  const adjustZoom = (delta: number) => {
+    setLightboxZoom((prev) => {
+      const next = Math.min(3.5, Math.max(1, Number((prev + delta).toFixed(2))));
+      if (next === 1) {
+        setLightboxPan({ x: 0, y: 0 });
+      }
+      return next;
+    });
+  };
+
+  const toggleDoubleTapZoom = () => {
+    if (lightboxZoom > 1) {
+      resetLightboxTransform();
+    } else {
+      setLightboxZoom(2.2);
+      setLightboxPan({ x: 0, y: 0 });
+    }
+  };
+
+  useEffect(() => {
+    if (lightboxIndex === null) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        closeLightbox();
+      } else if (e.key === 'ArrowLeft') {
+        setLightboxZoom(1);
+        setLightboxPan({ x: 0, y: 0 });
+        setSwipeOffsetX(0);
+        setLightboxIndex((prev) =>
+          prev === null ? null : (prev - 1 + galleryList.length) % galleryList.length
+        );
+      } else if (e.key === 'ArrowRight') {
+        setLightboxZoom(1);
+        setLightboxPan({ x: 0, y: 0 });
+        setSwipeOffsetX(0);
+        setLightboxIndex((prev) =>
+          prev === null ? null : (prev + 1) % galleryList.length
+        );
+      } else if (e.key === '+' || e.key === '=') {
+        adjustZoom(0.5);
+      } else if (e.key === '-') {
+        adjustZoom(-0.5);
+      } else if (e.key === '0') {
+        resetLightboxTransform();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [lightboxIndex, galleryList.length]);
+
   if (loading || !settings) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-[#FAF6F0] px-4 text-center">
@@ -403,18 +528,6 @@ export function WeddingInvitationPage() {
   )}&location=${encodeURIComponent(
     settings.venueNameEn || settings.venueNameKm || settings.googleMapsUrl || 'https://maps.app.goo.gl/ofcQao6CbxrUWwQr8'
   )}`;
-
-  const galleryList =
-    settings.galleryPhotos && settings.galleryPhotos.length > 0
-      ? settings.galleryPhotos
-      : [
-          {
-            id: 'photo-1',
-            url: '/images/couple-1.jpg',
-            captionKm: 'ខេង សីលា & ស៊ឹង ផាណេត',
-            captionEn: 'Kheng Sila & Sueng Phanet',
-          },
-        ];
 
   const maxAttendeeOptions = guestInvitation ? Math.max(1, guestInvitation.allowedAttendees) : 5;
 
@@ -783,7 +896,7 @@ export function WeddingInvitationPage() {
                         >
                           <button
                             type="button"
-                            onClick={() => setLightboxIndex(originalIndex)}
+                            onClick={() => openLightboxAt(originalIndex)}
                             aria-label={`Open gallery photo ${originalIndex + 1}`}
                             className="block w-full overflow-clip rounded-xl aspect-[4/5] border border-[#B88928]/35 shadow-sm group cursor-pointer bg-[#EFE6D5]"
                           >
@@ -805,7 +918,7 @@ export function WeddingInvitationPage() {
                           <button
                             type="button"
                             tabIndex={-1}
-                            onClick={() => setLightboxIndex(originalIndex)}
+                            onClick={() => openLightboxAt(originalIndex)}
                             className="block w-full overflow-clip rounded-xl aspect-[4/5] border border-[#B88928]/35 shadow-sm group cursor-pointer bg-[#EFE6D5]"
                           >
                             <ResilientImage
@@ -823,68 +936,272 @@ export function WeddingInvitationPage() {
             })}
           </div>
 
-          {/* Full-Screen Lightbox Modal */}
+          {/* Full-Screen Interactive Lightbox Modal with Zoom, Pinch, Pan & Swipe */}
           {lightboxIndex !== null && galleryList[lightboxIndex] && (
             <div
               role="dialog"
               aria-modal="true"
-              aria-label="Photo gallery"
-              onClick={() => setLightboxIndex(null)}
-              className="fixed inset-0 z-50 bg-[#1E1710]/90 flex items-center justify-center p-4"
+              aria-label="Photo gallery lightbox"
+              onClick={closeLightbox}
+              className="fixed inset-0 z-50 bg-[#140F0A]/95 backdrop-blur-md flex flex-col justify-between select-none touch-none"
             >
-              <button
-                type="button"
-                aria-label="Close gallery"
-                onClick={() => setLightboxIndex(null)}
-                className="glass-panel absolute right-4 top-4 z-10 flex size-10 items-center justify-center rounded-full text-[#2A2118] cursor-pointer"
-              >
-                <X className="size-5" />
-              </button>
-
-              <button
-                type="button"
-                aria-label="Previous photo"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setLightboxIndex(
-                    (lightboxIndex - 1 + galleryList.length) % galleryList.length
-                  );
-                }}
-                className="glass-panel absolute left-3 top-1/2 -translate-y-1/2 z-10 flex size-10 items-center justify-center rounded-full text-[#2A2118] cursor-pointer"
-              >
-                <ChevronLeft className="size-5" />
-              </button>
-
+              {/* Top Control Bar: Counter + Zoom In / Out / Reset + Close */}
               <div
                 onClick={(e) => e.stopPropagation()}
-                className="relative max-w-lg w-full flex flex-col items-center"
+                className="relative z-20 flex items-center justify-between px-4 py-3 bg-gradient-to-b from-black/70 to-transparent"
               >
-                <ResilientImage
-                  src={galleryList[lightboxIndex].url}
-                  alt={galleryList[lightboxIndex].captionKm}
-                  className="max-h-[78vh] w-auto rounded-xl border border-[#B88928]/50 shadow-2xl object-contain"
-                />
-                <div className="mt-3 text-center px-4">
-                  <p className="font-khmer-body text-xs sm:text-sm text-[#FAF6F0]">
-                    {galleryList[lightboxIndex].captionKm}
-                  </p>
-                  <p className="font-en-serif italic text-xs text-[#E6CFA0] mt-0.5">
+                <div className="flex items-center gap-2 text-[#FAF6F0]">
+                  <span className="font-en-serif italic text-sm sm:text-base text-[#E6CFA0] font-semibold">
                     {lightboxIndex + 1} / {galleryList.length}
-                  </p>
+                  </span>
+                  <span className="text-xs text-[#E6CFA0]/75 hidden sm:inline font-khmer-body">
+                    · អូសឆ្វេង-ស្ដាំដើម្បីប្ដូររូប ឬ ចុចពីរដងដើម្បីពង្រីក
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-1.5 sm:gap-2">
+                  <button
+                    type="button"
+                    aria-label="Zoom out"
+                    disabled={lightboxZoom <= 1}
+                    onClick={() => adjustZoom(-0.5)}
+                    className="flex size-9 sm:size-10 items-center justify-center rounded-full bg-white/15 hover:bg-white/25 text-[#FAF6F0] disabled:opacity-40 transition-colors cursor-pointer"
+                  >
+                    <ZoomOut className="size-4 sm:size-5" />
+                  </button>
+
+                  <button
+                    type="button"
+                    aria-label="Reset zoom"
+                    onClick={resetLightboxTransform}
+                    className="px-2.5 h-9 sm:h-10 flex items-center justify-center gap-1 rounded-full bg-white/15 hover:bg-white/25 text-xs font-medium text-[#E6CFA0] transition-colors cursor-pointer"
+                  >
+                    <span>{Math.round(lightboxZoom * 100)}%</span>
+                    {lightboxZoom > 1 && <RotateCcw className="size-3.5" />}
+                  </button>
+
+                  <button
+                    type="button"
+                    aria-label="Zoom in"
+                    disabled={lightboxZoom >= 3.5}
+                    onClick={() => adjustZoom(0.5)}
+                    className="flex size-9 sm:size-10 items-center justify-center rounded-full bg-white/15 hover:bg-white/25 text-[#FAF6F0] disabled:opacity-40 transition-colors cursor-pointer"
+                  >
+                    <ZoomIn className="size-4 sm:size-5" />
+                  </button>
+
+                  <button
+                    type="button"
+                    aria-label="Close gallery"
+                    onClick={closeLightbox}
+                    className="ml-1 flex size-9 sm:size-10 items-center justify-center rounded-full bg-[#B88928]/80 hover:bg-[#B88928] text-white shadow-md transition-colors cursor-pointer"
+                  >
+                    <X className="size-5" />
+                  </button>
                 </div>
               </div>
 
-              <button
-                type="button"
-                aria-label="Next photo"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setLightboxIndex((lightboxIndex + 1) % galleryList.length);
+              {/* Center Interactive Image Viewport (Swipe, Pinch-Zoom, Wheel-Zoom, Drag-Pan) */}
+              <div
+                onClick={(e) => e.stopPropagation()}
+                onDoubleClick={toggleDoubleTapZoom}
+                onWheel={(e) => {
+                  e.preventDefault();
+                  adjustZoom(e.deltaY < 0 ? 0.25 : -0.25);
                 }}
-                className="glass-panel absolute right-3 top-1/2 -translate-y-1/2 z-10 flex size-10 items-center justify-center rounded-full text-[#2A2118] cursor-pointer"
+                onTouchStart={(e) => {
+                  if (e.touches.length === 2) {
+                    const dx = e.touches[0].clientX - e.touches[1].clientX;
+                    const dy = e.touches[0].clientY - e.touches[1].clientY;
+                    gestureRef.current.initialPinchDistance = Math.hypot(dx, dy);
+                    gestureRef.current.initialPinchZoom = lightboxZoom;
+                    setIsDraggingLightbox(true);
+                  } else if (e.touches.length === 1) {
+                    const now = Date.now();
+                    if (now - gestureRef.current.lastTapTime < 280) {
+                      toggleDoubleTapZoom();
+                      gestureRef.current.lastTapTime = 0;
+                      return;
+                    }
+                    gestureRef.current.lastTapTime = now;
+                    gestureRef.current.startX = e.touches[0].clientX;
+                    gestureRef.current.startY = e.touches[0].clientY;
+                    gestureRef.current.lastPanX = lightboxPan.x;
+                    gestureRef.current.lastPanY = lightboxPan.y;
+                    gestureRef.current.isPointerDown = true;
+                    setIsDraggingLightbox(true);
+                  }
+                }}
+                onTouchMove={(e) => {
+                  if (
+                    e.touches.length === 2 &&
+                    gestureRef.current.initialPinchDistance !== null
+                  ) {
+                    const dx = e.touches[0].clientX - e.touches[1].clientX;
+                    const dy = e.touches[0].clientY - e.touches[1].clientY;
+                    const dist = Math.hypot(dx, dy);
+                    const scaleRatio = dist / gestureRef.current.initialPinchDistance;
+                    const nextZoom = Math.min(
+                      3.5,
+                      Math.max(1, Number((gestureRef.current.initialPinchZoom * scaleRatio).toFixed(2)))
+                    );
+                    setLightboxZoom(nextZoom);
+                    if (nextZoom === 1) {
+                      setLightboxPan({ x: 0, y: 0 });
+                    }
+                    return;
+                  }
+
+                  if (e.touches.length === 1 && gestureRef.current.isPointerDown) {
+                    const dx = e.touches[0].clientX - gestureRef.current.startX;
+                    const dy = e.touches[0].clientY - gestureRef.current.startY;
+                    if (lightboxZoom > 1) {
+                      setLightboxPan({
+                        x: gestureRef.current.lastPanX + dx,
+                        y: gestureRef.current.lastPanY + dy,
+                      });
+                    } else {
+                      setSwipeOffsetX(dx);
+                    }
+                  }
+                }}
+                onTouchEnd={() => {
+                  gestureRef.current.initialPinchDistance = null;
+                  gestureRef.current.isPointerDown = false;
+                  setIsDraggingLightbox(false);
+
+                  if (lightboxZoom === 1) {
+                    if (swipeOffsetX < -55) {
+                      goNextPhoto();
+                    } else if (swipeOffsetX > 55) {
+                      goPrevPhoto();
+                    } else {
+                      setSwipeOffsetX(0);
+                    }
+                  }
+                }}
+                onMouseDown={(e) => {
+                  gestureRef.current.startX = e.clientX;
+                  gestureRef.current.startY = e.clientY;
+                  gestureRef.current.lastPanX = lightboxPan.x;
+                  gestureRef.current.lastPanY = lightboxPan.y;
+                  gestureRef.current.isPointerDown = true;
+                  setIsDraggingLightbox(true);
+                }}
+                onMouseMove={(e) => {
+                  if (!gestureRef.current.isPointerDown) return;
+                  const dx = e.clientX - gestureRef.current.startX;
+                  const dy = e.clientY - gestureRef.current.startY;
+                  if (lightboxZoom > 1) {
+                    setLightboxPan({
+                      x: gestureRef.current.lastPanX + dx,
+                      y: gestureRef.current.lastPanY + dy,
+                    });
+                  } else {
+                    setSwipeOffsetX(dx);
+                  }
+                }}
+                onMouseUp={() => {
+                  if (!gestureRef.current.isPointerDown) return;
+                  gestureRef.current.isPointerDown = false;
+                  setIsDraggingLightbox(false);
+
+                  if (lightboxZoom === 1) {
+                    if (swipeOffsetX < -60) {
+                      goNextPhoto();
+                    } else if (swipeOffsetX > 60) {
+                      goPrevPhoto();
+                    } else {
+                      setSwipeOffsetX(0);
+                    }
+                  }
+                }}
+                onMouseLeave={() => {
+                  if (!gestureRef.current.isPointerDown) return;
+                  gestureRef.current.isPointerDown = false;
+                  setIsDraggingLightbox(false);
+                  setSwipeOffsetX(0);
+                }}
+                className={`relative flex-1 flex items-center justify-center overflow-hidden px-3 sm:px-14 ${
+                  lightboxZoom > 1 ? 'cursor-grab active:cursor-grabbing' : 'cursor-zoom-in'
+                }`}
               >
-                <ChevronRight className="size-5" />
-              </button>
+                {/* Previous Arrow Button */}
+                <button
+                  type="button"
+                  aria-label="Previous photo"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    goPrevPhoto();
+                  }}
+                  className="glass-panel absolute left-3 top-1/2 -translate-y-1/2 z-20 flex size-10 sm:size-11 items-center justify-center rounded-full text-[#2A2118] shadow-lg hover:scale-105 transition-transform cursor-pointer"
+                >
+                  <ChevronLeft className="size-5" />
+                </button>
+
+                {/* Zoomable & Swipeable Image Wrapper */}
+                <div
+                  style={{
+                    transform: `translate3d(${
+                      lightboxZoom > 1 ? lightboxPan.x : swipeOffsetX
+                    }px, ${lightboxZoom > 1 ? lightboxPan.y : 0}px, 0) scale(${lightboxZoom})`,
+                    transition: isDraggingLightbox
+                      ? 'none'
+                      : 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+                  }}
+                  className="max-w-full max-h-full flex items-center justify-center will-change-transform"
+                >
+                  <ResilientImage
+                    src={galleryList[lightboxIndex].url}
+                    alt={galleryList[lightboxIndex].captionKm}
+                    className="max-h-[68vh] sm:max-h-[74vh] max-w-[92vw] w-auto rounded-xl border border-[#B88928]/55 shadow-2xl object-contain pointer-events-none select-none"
+                  />
+                </div>
+
+                {/* Next Arrow Button */}
+                <button
+                  type="button"
+                  aria-label="Next photo"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    goNextPhoto();
+                  }}
+                  className="glass-panel absolute right-3 top-1/2 -translate-y-1/2 z-20 flex size-10 sm:size-11 items-center justify-center rounded-full text-[#2A2118] shadow-lg hover:scale-105 transition-transform cursor-pointer"
+                >
+                  <ChevronRight className="size-5" />
+                </button>
+              </div>
+
+              {/* Bottom Caption & Thumbnail Strip */}
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="relative z-20 px-4 pb-4 pt-2 bg-gradient-to-t from-black/80 via-black/50 to-transparent"
+              >
+                <p className="font-khmer-body text-xs sm:text-sm text-[#FAF6F0] text-center mb-2.5 line-clamp-1">
+                  {galleryList[lightboxIndex].captionKm}
+                </p>
+
+                <div className="flex items-center justify-start sm:justify-center gap-2 overflow-x-auto py-1 no-scrollbar">
+                  {galleryList.map((thumb, idx) => (
+                    <button
+                      key={`thumb-${thumb.id || idx}`}
+                      type="button"
+                      onClick={() => openLightboxAt(idx)}
+                      className={`relative w-11 h-14 sm:w-12 sm:h-16 rounded-lg overflow-hidden shrink-0 border-2 transition-all cursor-pointer ${
+                        idx === lightboxIndex
+                          ? 'border-[#E6CFA0] scale-105 shadow-md'
+                          : 'border-white/20 opacity-55 hover:opacity-90'
+                      }`}
+                    >
+                      <ResilientImage
+                        src={thumb.url}
+                        alt=""
+                        className="w-full h-full object-cover object-top"
+                      />
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
           )}
         </section>
