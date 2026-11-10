@@ -904,32 +904,76 @@ app.get('/api/public/invitation/:slugOrToken', async (req: Request, res: Respons
 });
 
 app.post('/api/public/rsvp', async (req: Request, res: Response) => {
-  const { invitationToken, slug, status, attendeeCount, message } = req.body || {};
+  const { invitationToken, slug, guestName, status, attendeeCount, message } = req.body || {};
   const cleanToken = String(invitationToken || '').trim();
   const cleanSlug = String(slug || '').trim().toLowerCase();
+  const cleanGuestName = String(guestName || '').trim().slice(0, 120);
   const cleanStatus =
     status === 'Confirmed' ? 'Confirmed' : status === 'Declined' ? 'Declined' : null;
   const cleanMessage = String(message || '').trim().slice(0, 600);
 
   if (!cleanStatus) {
-    res.status(400).json({ ok: false, error: 'Please select Confirmed or Declined.' });
+    res.status(400).json({ ok: false, error: 'សូមជ្រើសរើស ការចូលរួម ឬ មិនបានចូលរួម។' });
     return;
   }
 
   const db = loadDb();
   const secrets = loadRuntimeSecrets();
 
-  // If connected to GAS and guest isn't in local /tmp yet on Vercel, forward directly to GAS
   let guest = db.Guests.find(
     (g) =>
       (cleanToken && g.invitationToken === cleanToken) ||
-      (cleanSlug && g.slug.toLowerCase() === cleanSlug)
+      (cleanSlug && g.slug.toLowerCase() === cleanSlug) ||
+      (cleanGuestName &&
+        (g.khmerName.toLowerCase() === cleanGuestName.toLowerCase() ||
+          g.englishName.toLowerCase() === cleanGuestName.toLowerCase()))
   );
+
+  // If guest submitted directly from the main invitation form with their name, create a guest record automatically
+  if (!guest && cleanGuestName) {
+    const baseSlug = createSlug(cleanGuestName);
+    let newSlug = baseSlug;
+    let counter = 2;
+    while (db.Guests.some((g) => String(g.slug || '').toLowerCase() === newSlug.toLowerCase())) {
+      newSlug = `${baseSlug}-${counter++}`;
+    }
+    const newGuestId = `GST-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+    const newToken = crypto.randomBytes(16).toString('hex');
+    const nowIso = new Date().toISOString();
+
+    guest = {
+      guestId: newGuestId,
+      khmerName: cleanGuestName,
+      englishName: '',
+      slug: newSlug,
+      invitationToken: newToken,
+      phoneNumber: '',
+      category: 'Friends',
+      allowedAttendees: 10,
+      invitationStatus: 'Opened',
+      rsvpStatus: cleanStatus,
+      confirmedAttendees: cleanStatus === 'Confirmed' ? Number(attendeeCount || 1) : 0,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+    db.Guests.unshift(guest);
+    saveDb(db);
+
+    if (secrets.gasWebAppUrl) {
+      await callGoogleAppsScript('createGuest', {
+        guest: {
+          ...guest,
+          personalizedUrl: `/invitation/${guest.slug}`,
+        },
+      });
+    }
+  }
 
   if (!guest && secrets.gasWebAppUrl) {
     const gasRes = await callGoogleAppsScript('submitRSVP', {
       invitationToken: cleanToken,
       slug: cleanSlug,
+      guestName: cleanGuestName,
       status: cleanStatus,
       attendeeCount: Number(attendeeCount || 1),
       message: cleanMessage,
@@ -945,22 +989,22 @@ app.post('/api/public/rsvp', async (req: Request, res: Response) => {
   }
 
   if (!guest) {
-    res.status(403).json({
+    res.status(400).json({
       ok: false,
-      error:
-        'សិទ្ធិមិនត្រឹមត្រូវ៖ ភ្ញៀវអាចឆ្លើយតប RSVP បានតែតាមរយៈលិខិតអញ្ជើញផ្ទាល់ខ្លួនប៉ុណ្ណោះ។ / Invalid guest token. Only invited guests with a valid personal link can submit an RSVP.',
+      error: 'សូមបញ្ចូលឈ្មោះរបស់លោកអ្នក ដើម្បីបញ្ជាក់ការចូលរួម (RSVP)។',
     });
     return;
   }
 
+  const maxAllowed = Math.max(guest.allowedAttendees || 10, 10);
   const requestedCount = Number(attendeeCount || 1);
   if (
     cleanStatus === 'Confirmed' &&
-    (isNaN(requestedCount) || requestedCount < 1 || requestedCount > guest.allowedAttendees)
+    (isNaN(requestedCount) || requestedCount < 1 || requestedCount > maxAllowed)
   ) {
     res.status(400).json({
       ok: false,
-      error: `ចំនួនអ្នកចូលរួមត្រូវនៅចន្លោះពី 1 ដល់ ${guest.allowedAttendees} នាក់។ / Attendee count must be between 1 and ${guest.allowedAttendees}.`,
+      error: `ចំនួនអ្នកចូលរួមត្រូវនៅចន្លោះពី 1 ដល់ ${maxAllowed} នាក់។`,
     });
     return;
   }

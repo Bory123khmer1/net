@@ -16,7 +16,7 @@ interface EnvelopeOpeningProps {
  * Botanical & Pavilion side artwork + Traditional Khmer Couple under Ceremonial Umbrella SVG
  * modeled directly on the uploaded physical "Save our Date" envelope (/assets/aistudio/photo_2026-11-09_08-13-36_2b83ccd5.jpg)
  */
-function KhmerCoupleUmbrellaIllustration({ className = 'w-28 h-36' }: { className?: string }) {
+function KhmerCoupleUmbrellaIllustration({ className = 'w-24 h-32' }: { className?: string }) {
   return (
     <svg
       viewBox="0 0 180 230"
@@ -39,19 +39,16 @@ function KhmerCoupleUmbrellaIllustration({ className = 'w-28 h-36' }: { classNam
 
       {/* Groom (Right) in Traditional Khmer White/Cream Raj Pattern Jacket & Olive-Gray Sampot */}
       <circle cx="122" cy="78" r="12" fill="#F2E5D5" stroke="#3A3832" strokeWidth="1.5" />
-      {/* Groom Hair */}
       <path
         d="M110 75C110 66 134 66 134 75C130 70 114 70 110 75Z"
         fill="#2C2A26"
       />
-      {/* Groom Jacket */}
       <path
         d="M104 95C108 91 136 91 140 95L144 140H102L104 95Z"
         fill="#F4F2EC"
         stroke="#3A3832"
         strokeWidth="1.5"
       />
-      {/* Groom Arm holding Umbrella */}
       <path
         d="M104 100L95 112L95 96"
         stroke="#3A3832"
@@ -59,9 +56,7 @@ function KhmerCoupleUmbrellaIllustration({ className = 'w-28 h-36' }: { classNam
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      {/* Groom Belt / Sash */}
       <rect x="105" y="132" width="35" height="7" rx="2" fill="#5A5D52" stroke="#3A3832" strokeWidth="1.2" />
-      {/* Groom Sampot Chang Kben */}
       <path
         d="M106 139H139L136 198H124L122 162L119 198H108L106 139Z"
         fill="#6E7364"
@@ -71,26 +66,22 @@ function KhmerCoupleUmbrellaIllustration({ className = 'w-28 h-36' }: { classNam
 
       {/* Bride (Left) in Sage-Olive Sbai & Traditional Silk Skirt holding Jasmine Garland */}
       <circle cx="68" cy="86" r="11.5" fill="#F2E5D5" stroke="#3A3832" strokeWidth="1.5" />
-      {/* Bride Hair */}
       <path
         d="M56 86C56 72 80 72 80 86C82 96 81 108 78 114H58C55 108 54 96 56 86Z"
         fill="#2C2A26"
       />
-      {/* Bride Sbai Shawl */}
       <path
         d="M54 102C60 98 78 98 83 104L88 145H50L54 102Z"
         fill="#8A947E"
         stroke="#3A3832"
         strokeWidth="1.5"
       />
-      {/* Bride Skirt (Sampot Hol) */}
       <path
         d="M53 142H85L87 204H51L53 142Z"
         fill="#6B7560"
         stroke="#3A3832"
         strokeWidth="1.5"
       />
-      {/* Jasmine Garland in Bride's Hands */}
       <circle cx="63" cy="146" r="5" fill="#FAF8F2" stroke="#8B6514" strokeWidth="1.2" />
       <path d="M61 151V168M65 151V168" stroke="#FAF8F2" strokeWidth="2.2" strokeLinecap="round" />
     </svg>
@@ -113,7 +104,7 @@ function BotanicalWaxSeal({ isBreaking }: { isBreaking: boolean }) {
           ? { duration: 0.42, ease: 'easeInOut' }
           : { duration: 3, repeat: Infinity, ease: 'easeInOut' }
       }
-      className="relative w-24 h-24 sm:w-28 sm:h-28 flex items-center justify-center select-none"
+      className="relative w-18 h-18 sm:w-26 sm:h-26 flex items-center justify-center select-none"
     >
       <svg viewBox="0 0 140 140" className="w-full h-full drop-shadow-xl">
         <defs>
@@ -129,14 +120,12 @@ function BotanicalWaxSeal({ isBreaking }: { isBreaking: boolean }) {
             <stop offset="100%" stopColor="#3B2B10" />
           </linearGradient>
         </defs>
-        {/* Organic wavy wax outer rim */}
         <path
           d="M70 6C82 6 91 12 102 17C113 22 124 29 129 40C134 51 133 63 133 75C133 87 132 100 124 110C116 120 104 125 92 129C80 133 68 135 55 131C42 127 29 122 21 112C13 102 9 89 8 76C7 63 10 50 16 39C22 28 33 21 44 15C55 9 60 6 70 6Z"
           fill="url(#waxGoldGrad)"
           stroke="url(#waxRimGrad)"
           strokeWidth="2.5"
         />
-        {/* Inner stamped recess ring */}
         <circle
           cx="70"
           cy="70"
@@ -155,7 +144,6 @@ function BotanicalWaxSeal({ isBreaking }: { isBreaking: boolean }) {
           strokeOpacity="0.65"
           strokeWidth="1.2"
         />
-        {/* Embossed Botanical Leaf Sprig (matching physical wax seal) */}
         <path
           d="M52 94C62 80 74 64 86 44"
           stroke="#C9AC6A"
@@ -204,20 +192,16 @@ export function EnvelopeOpening({
   const handleOpenClick = () => {
     if (stage !== 0) return;
 
-    // 1. Start music immediately on click gesture ("ពេល បើក ទៅ លឺតែម្ថង")
     if (playMusicOnOpen) {
       weddingAudio.play();
     }
 
-    // 2. Stage 1: Break wax seal & flip 3D "Save our Date" triangular top flap open
     setStage(1);
 
-    // 3. Stage 2: Slide the inner wedding card upward out of the envelope
     window.setTimeout(() => {
       setStage(2);
     }, 550);
 
-    // 4. Reveal full website & trigger automatic smooth scroll down ("ពេលចុចបើក auto អូសចុះក្រោម")
     window.setTimeout(() => {
       onOpenInvitation(playMusicOnOpen);
     }, 1850);
@@ -231,52 +215,50 @@ export function EnvelopeOpening({
           initial={{ opacity: 1 }}
           exit={{
             opacity: 0,
-            scale: 1.04,
-            transition: { duration: 0.65, ease: [0.16, 1, 0.3, 1] },
+            scale: 1.03,
+            transition: { duration: 0.6, ease: [0.16, 1, 0.3, 1] },
           }}
-          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#EAE3D5] px-3 py-4 sm:p-6 overflow-y-auto select-none"
+          className="fixed inset-0 z-50 flex flex-col items-center justify-between sm:justify-center bg-[#EAE3D5] px-4 py-6 sm:p-6 overflow-y-auto select-none"
         >
           <div
             className="pointer-events-none absolute inset-0"
             style={{
               background:
-                'radial-gradient(circle at 50% 45%, rgba(251, 248, 241, 0.75) 0%, rgba(224, 215, 198, 0.96) 100%)',
+                'radial-gradient(circle at 50% 45%, rgba(251, 248, 241, 0.8) 0%, rgba(224, 215, 198, 0.96) 100%)',
             }}
           />
 
-          {/* Top Kicker Header */}
+          {/* Top Header */}
           <motion.div
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="relative z-20 text-center mb-3 sm:mb-5 px-2"
+            className="relative z-20 text-center pt-1 sm:mb-4"
           >
-            <p className="font-khmer-title text-sm sm:text-xl text-[#7A5813]">
+            <p className="font-khmer-title text-base sm:text-xl text-[#7A5813]">
               {settings.invitationTitleKm || 'សិរីមង្គលអាពាហ៍ពិពាហ៍'}
             </p>
-            <p className="font-khmer-title text-base sm:text-xl text-[#2A2118] mt-0.5">
+            <p className="font-khmer-title text-lg sm:text-2xl text-[#2A2118] mt-0.5">
               {settings.groomNameKm} &amp; {settings.brideNameKm}
             </p>
-            <p className="font-en-display text-[10px] sm:text-xs tracking-[0.2em] text-[#5C4414] uppercase mt-0.5">
-              {settings.coupleNameEn} · {settings.weddingDateDisplayEn}
+            <p className="font-en-display text-[11px] sm:text-xs tracking-[0.18em] text-[#5C4414] uppercase mt-0.5">
+              {settings.coupleNameEn}
             </p>
           </motion.div>
 
-          {/* 3D Interactive Physical Envelope Container */}
+          {/* 3D Interactive Physical Envelope Container — Well-proportioned on Phone & Desktop */}
           <div
-            className="relative z-10 w-full max-w-[660px] aspect-[4/3] sm:aspect-[16/11] mx-auto"
+            className="relative z-10 w-full max-w-[420px] sm:max-w-[620px] h-[270px] sm:h-[380px] my-2 sm:my-0 mx-auto shrink-0"
             style={{ perspective: '1400px' }}
           >
             {/* ENVELOPE BACK & BOTANICAL GARDEN BODY */}
-            <div className="relative w-full h-full rounded-xl bg-[#F4F1E8] shadow-[0_18px_45px_rgba(42,33,24,0.22)] border border-[#C8C0AE] overflow-hidden">
-              {/* Soft Botanical Foliage & Classical Garden Pavilion Left/Right Watermark */}
+            <div className="relative w-full h-full rounded-2xl bg-[#F4F1E8] shadow-[0_18px_45px_rgba(42,33,24,0.22)] border border-[#C8C0AE] overflow-hidden">
+              {/* Soft Botanical Foliage Watermark */}
               <svg
                 viewBox="0 0 800 550"
-                className="pointer-events-none absolute inset-0 w-full h-full opacity-45"
+                className="pointer-events-none absolute inset-0 w-full h-full opacity-40"
                 preserveAspectRatio="xMidYMid slice"
               >
-                {/* Left Botanical Tree & Classical Pavilion */}
                 <g stroke="#6D7664" fill="none">
-                  {/* Left Pavilion */}
                   <path
                     d="M35 280 C55 245, 95 245, 115 280 Z"
                     fill="#D9DDD2"
@@ -286,7 +268,6 @@ export function EnvelopeOpening({
                   <line x1="65" y1="280" x2="65" y2="355" strokeWidth="2" />
                   <line x1="85" y1="280" x2="85" y2="355" strokeWidth="2" />
                   <line x1="105" y1="280" x2="105" y2="355" strokeWidth="2" />
-                  {/* Right Pavilion */}
                   <path
                     d="M685 280 C705 245, 745 245, 765 280 Z"
                     fill="#D9DDD2"
@@ -297,7 +278,6 @@ export function EnvelopeOpening({
                   <line x1="735" y1="280" x2="735" y2="355" strokeWidth="2" />
                   <line x1="755" y1="280" x2="755" y2="355" strokeWidth="2" />
                 </g>
-                {/* Bottom Left & Right Botanical Ferns */}
                 <g fill="#7F8A73" opacity="0.55">
                   <circle cx="70" cy="490" r="55" fill="#B8C2C8" opacity="0.45" />
                   <circle cx="730" cy="490" r="55" fill="#B8C2C8" opacity="0.45" />
@@ -308,32 +288,29 @@ export function EnvelopeOpening({
                 </g>
               </svg>
 
-              {/* INNER WEDDING INVITATION CARD (Slides UP out of the envelope pocket in Stage 2!) */}
+              {/* INNER WEDDING INVITATION CARD (Slides UP out of the envelope pocket in Stage 2) */}
               <motion.div
-                initial={{ y: '18%', scale: 0.92, opacity: 0.4 }}
+                initial={{ y: '18%', scale: 0.92, opacity: 0.35 }}
                 animate={
                   stage === 0
-                    ? { y: '18%', scale: 0.92, opacity: 0.4 }
+                    ? { y: '18%', scale: 0.92, opacity: 0.35 }
                     : stage === 1
-                    ? { y: '6%', scale: 0.96, opacity: 0.95 }
-                    : { y: '-6%', scale: 1, opacity: 1 }
+                    ? { y: '5%', scale: 0.96, opacity: 0.95 }
+                    : { y: '-4%', scale: 1, opacity: 1 }
                 }
                 transition={{ duration: 0.75, ease: [0.16, 1, 0.3, 1] }}
-                className="absolute inset-x-4 sm:inset-x-14 top-4 sm:top-6 bottom-6 sm:bottom-8 z-15 rounded-xl bg-[#FBF8F1] border-2 border-[#B88928]/60 shadow-xl p-3 sm:p-7 flex flex-col items-center justify-center text-center"
+                className="absolute inset-x-4 sm:inset-x-12 top-3 sm:top-6 bottom-5 sm:bottom-8 z-15 rounded-xl bg-[#FBF8F1] border-2 border-[#B88928]/60 shadow-xl p-3 sm:p-6 flex flex-col items-center justify-center text-center"
               >
-                <KhmerRoyalCrest className="w-10 h-10 sm:w-16 sm:h-16 mx-auto mb-0.5 sm:mb-1" />
-                <p className="font-khmer-title text-[11px] sm:text-sm text-[#8B6514]">
+                <KhmerRoyalCrest className="w-11 h-11 sm:w-16 sm:h-16 mx-auto mb-1" />
+                <p className="font-khmer-title text-xs sm:text-sm text-[#8B6514]">
                   {settings.invitationTitleKm || 'សិរីមង្គលអាពាហ៍ពិពាហ៍'}
                 </p>
-                <h2 className="font-khmer-title text-sm sm:text-2xl text-[#2A2118] mt-0.5">
+                <h2 className="font-khmer-title text-base sm:text-2xl text-[#2A2118] mt-0.5">
                   <span className="gold-gradient-text">{settings.groomNameKm}</span>
-                  <span className="mx-1.5 sm:mx-2 text-[#B88928] font-en-serif italic">&amp;</span>
+                  <span className="mx-1.5 text-[#B88928] font-en-serif italic">&amp;</span>
                   <span className="gold-gradient-text">{settings.brideNameKm}</span>
                 </h2>
-                <p className="font-en-display text-[10px] sm:text-sm tracking-[0.16em] text-[#5C4414] font-semibold mt-0.5">
-                  {settings.coupleNameEn}
-                </p>
-                <p className="font-khmer-body text-[11px] sm:text-xs text-[#6E5626] mt-1">
+                <p className="font-khmer-body text-xs text-[#6E5626] mt-1">
                   {settings.weddingDateDisplayKm} · {settings.weddingTimeDisplayKm}
                 </p>
               </motion.div>
@@ -358,23 +335,23 @@ export function EnvelopeOpening({
 
               {/* ENVELOPE BOTTOM POCKET FLAP */}
               <div
-                className="pointer-events-none absolute inset-0 z-20 flex flex-col justify-end items-center pb-3 sm:pb-4"
+                className="pointer-events-none absolute inset-0 z-20 flex flex-col justify-end items-center pb-3"
                 style={{
                   background:
                     'linear-gradient(to top, #EFECE2 0%, #F5F2E9 75%, #FAF8F2 100%)',
-                  clipPath: 'polygon(0 100%, 38% 52%, 62% 52%, 100% 100%)',
+                  clipPath: 'polygon(0 100%, 38% 54%, 62% 54%, 100% 100%)',
                   borderTop: '1px solid rgba(184,137,40,0.2)',
                 }}
               />
 
-              {/* Traditional Khmer Couple Under Umbrella Illustration (Bottom Right, matching physical envelope) */}
-              <div className="pointer-events-none absolute right-2 sm:right-10 bottom-1.5 sm:bottom-3 z-25">
-                <KhmerCoupleUmbrellaIllustration className="w-16 h-22 sm:w-36 sm:h-44" />
+              {/* Traditional Khmer Couple Under Umbrella Illustration (Bottom Right) */}
+              <div className="pointer-events-none absolute right-2.5 sm:right-8 bottom-1.5 sm:bottom-3 z-25">
+                <KhmerCoupleUmbrellaIllustration className="w-20 h-26 sm:w-32 sm:h-42" />
               </div>
 
               {/* Embossed Gold Foil Couple Insignia at Bottom Center */}
-              <div className="pointer-events-none absolute inset-x-0 bottom-1.5 sm:bottom-4 z-25 text-center px-16 sm:px-24">
-                <p className="font-khmer-title text-[11px] sm:text-base gold-gradient-text tracking-wide">
+              <div className="pointer-events-none absolute inset-x-0 bottom-2 sm:bottom-3.5 z-25 text-center px-16 sm:px-24">
+                <p className="font-khmer-title text-xs sm:text-base text-[#7A5813]">
                   {settings.groomNameKm} &amp; {settings.brideNameKm}
                 </p>
               </div>
@@ -391,56 +368,41 @@ export function EnvelopeOpening({
                 style={{
                   transformOrigin: 'top center',
                   transformStyle: 'preserve-3d',
-                   zIndex: stage >= 2 ? 10 : 30,
+                  zIndex: stage >= 2 ? 10 : 30,
                 }}
                 onClick={handleOpenClick}
-                className="absolute inset-x-0 top-0 h-[66%] cursor-pointer"
+                className="absolute inset-x-0 top-0 h-[62%] cursor-pointer"
               >
-                {/* Triangular Flap Surface with Soft Rounded Tip */}
                 <div
-                  className="w-full h-full relative flex flex-col items-center pt-5 sm:pt-8"
+                  className="w-full h-full relative flex flex-col items-center pt-3 sm:pt-6"
                   style={{
                     background:
                       'linear-gradient(180deg, #ECE8DC 0%, #F6F3EB 45%, #F2EFE6 100%)',
                     clipPath: 'polygon(0 0, 100% 0, 53% 96%, 50% 100%, 47% 96%)',
-                    filter: 'drop-shadow(0px 14px 16px rgba(28, 22, 14, 0.35))',
+                    filter: 'drop-shadow(0px 12px 14px rgba(28, 22, 14, 0.3))',
                   }}
                 >
                   {/* Delicate Vintage Lace Trim along top edge */}
                   <div
-                    className="w-2/3 h-3 border-b border-dashed border-[#8B8678]/45 mb-2 sm:mb-3"
+                    className="w-2/3 h-2 border-b border-dashed border-[#8B8678]/45 mb-1.5 sm:mb-2.5"
                     aria-hidden="true"
                   />
 
-                  {/* Gold Foil Speckles */}
+                  {/* Gold Foil Script Calligraphy: "Save our Date" — Properly sized for mobile flap */}
                   <div
-                    className="pointer-events-none absolute inset-x-16 top-4 h-24 opacity-45"
+                    className="relative text-center select-none mt-0.5 sm:mt-1"
                     style={{
-                      backgroundImage:
-                        'radial-gradient(#B88928 1px, transparent 1px), radial-gradient(#8B6514 1px, transparent 1px)',
-                      backgroundSize: '22px 22px',
-                      backgroundPosition: '0 0, 11px 11px',
+                      fontFamily: "'Great Vibes', 'Pinyon Script', cursive",
+                      color: '#8B6514',
                     }}
-                  />
-
-                  {/* Gold Foil Script Calligraphy: "Save our Date" */}
-                  <div className="relative text-center select-none leading-none mt-1 sm:mt-2">
-                    <span
-                      className="block text-4xl sm:text-6xl gold-gradient-text drop-shadow-xs"
-                      style={{ fontFamily: "'Great Vibes', 'Pinyon Script', cursive" }}
-                    >
+                  >
+                    <span className="block text-3xl sm:text-5xl leading-[1.05] text-[#8B6514]">
                       Save
                     </span>
-                    <span
-                      className="block text-2xl sm:text-4xl gold-gradient-text -mt-2 sm:-mt-3"
-                      style={{ fontFamily: "'Great Vibes', 'Pinyon Script', cursive" }}
-                    >
+                    <span className="block text-xl sm:text-3xl leading-[1.0] text-[#9B6F18] -mt-1">
                       our
                     </span>
-                    <span
-                      className="block text-4xl sm:text-6xl gold-gradient-text -mt-1 sm:-mt-2"
-                      style={{ fontFamily: "'Great Vibes', 'Pinyon Script', cursive" }}
-                    >
+                    <span className="block text-3xl sm:text-5xl leading-[1.05] text-[#8B6514] -mt-1">
                       Date
                     </span>
                   </div>
@@ -451,42 +413,38 @@ export function EnvelopeOpening({
               <div
                 onClick={handleOpenClick}
                 className="absolute left-1/2 top-[58%] -translate-x-1/2 -translate-y-1/2 z-35 cursor-pointer group"
-                title="ចុចដើម្បីបើកសំបុត្រអញ្ជើញ / Click to unseal and open invitation"
+                title="ចុចដើម្បីបើកសំបុត្រអញ្ជើញ"
               >
                 <BotanicalWaxSeal isBreaking={stage >= 1} />
               </div>
             </div>
           </div>
 
-          {/* Sarserei-Style Cover Salutation & Breathing Open Button Below Envelope */}
+          {/* Cover Salutation & Open Button Below Envelope */}
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="relative z-30 mt-4 sm:mt-5 flex flex-col items-center gap-3 text-center"
+            className="relative z-30 pb-2 sm:mt-4 flex flex-col items-center gap-2.5 text-center w-full max-w-xs mx-auto"
           >
-            {/* Cover Salutation ("សូមគោរពអញ្ជើញ / You're Invited") */}
-            <div className="flex flex-col items-center gap-0.5 text-center text-[#87522c] drop-shadow-2xs max-w-sm">
-              <p className="font-khmer-title text-base sm:text-lg leading-[1.8]">
+            <div className="flex flex-col items-center gap-0.5 text-center text-[#87522c]">
+              <p className="font-khmer-title text-sm sm:text-base">
                 សូមគោរពអញ្ជើញ
               </p>
-              <p className="font-en-serif text-xs sm:text-sm uppercase tracking-[0.18em] text-[#6E5626]">
-                You&rsquo;re Invited
-              </p>
-              <p className="font-khmer-title text-lg sm:text-xl tracking-wide text-[#2A2118] mt-0.5">
+              <p className="font-khmer-title text-base sm:text-xl text-[#2A2118]">
                 {guestInvitation
                   ? guestInvitation.khmerName || guestInvitation.englishName
                   : 'ភ្ញៀវកិត្តិយស'}
               </p>
             </div>
 
-            <div className={stage === 0 ? 'cover-open-breathe' : ''}>
+            <div className={`w-full ${stage === 0 ? 'cover-open-breathe' : ''}`}>
               <button
                 type="button"
                 onClick={handleOpenClick}
                 disabled={stage !== 0}
-                className="group inline-flex items-center justify-center gap-3 px-8 py-3.5 rounded-full bg-foil text-[#FFFDF9] font-khmer-body font-semibold text-base sm:text-lg shadow-foil hover:brightness-105 active:scale-[0.99] transition-all duration-150 cursor-pointer whitespace-nowrap border border-[#E6CFA0]/40"
+                className="group w-full inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-full bg-foil text-[#FFFDF9] font-khmer-body font-semibold text-base shadow-foil hover:brightness-105 active:scale-[0.99] transition-all duration-150 cursor-pointer border border-[#E6CFA0]/40"
               >
-                <MailOpen className="w-5 h-5 shrink-0 transition-transform group-hover:-translate-y-0.5" />
+                <MailOpen className="w-5 h-5 shrink-0" />
                 <span>
                   {stage === 0
                     ? 'បើកលិខិតអញ្ជើញ'
@@ -499,12 +457,12 @@ export function EnvelopeOpening({
             <button
               type="button"
               onClick={() => setPlayMusicOnOpen((prev) => !prev)}
-              className="inline-flex items-center gap-2 text-xs text-[#5C4414] hover:text-[#2A2118] transition-colors py-1 px-2 cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs font-khmer-body text-[#5C4414] hover:text-[#2A2118] transition-colors py-1 px-2 cursor-pointer"
             >
               {playMusicOnOpen ? (
                 <>
                   <Volume2 className="w-3.5 h-3.5 text-[#8B6514]" />
-                  <span>បើកភ្លេង និងអូសមើលលិខិតដោយស្វ័យប្រវត្តិ · Auto-play song &amp; auto-scroll</span>
+                  <span>បើកសំឡេងភ្លេងដោយស្វ័យប្រវត្តិ</span>
                 </>
               ) : (
                 <>
