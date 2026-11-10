@@ -52,7 +52,7 @@ export function SetupGuidePage() {
           to="/"
           className="font-khmer-title text-sm sm:text-base text-[#8B6514] whitespace-nowrap shrink-0"
         >
-          ខេង សីលា &amp; សុឹង ផាណេត
+          ខេង សីលា &amp; ស៊ឹង ផាណេត
         </Link>
 
         <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-[#5C4414]">
@@ -94,7 +94,7 @@ export function SetupGuidePage() {
               </h1>
               <p className="text-sm text-[#5C4414] max-w-2xl leading-relaxed">
                 Complete step-by-step setup guide for connecting your private Google Sheets database (7 sheets) and Telegram Bot notifications for{' '}
-                <strong>KHENG SILA &amp; SUENG PHANET (ខេង សីលា &amp; សុឹង ផាណេត)</strong>.
+                <strong>KHENG SILA &amp; SUENG PHANET (ខេង សីលា &amp; ស៊ឹង ផាណេត)</strong>.
               </p>
             </div>
             <KhmerRoyalCrest className="w-20 h-20 shrink-0 hidden sm:block" />

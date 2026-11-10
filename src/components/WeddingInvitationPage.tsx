@@ -370,7 +370,7 @@ export function WeddingInvitationPage() {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-[#FAF6F0] px-4 text-center">
         <KhmerRoyalCrest className="w-20 h-20 animate-pulse mb-3" />
-        <p className="font-khmer-title text-lg text-[#87522C]">ខេង សីលា &amp; សុឹង ផាណេត</p>
+        <p className="font-khmer-title text-lg text-[#87522C]">ខេង សីលា &amp; ស៊ឹង ផាណេត</p>
         <p className="font-en-display text-xs tracking-[0.2em] text-[#6E5626] mt-1">
           KHENG SILA &amp; SUENG PHANET
         </p>
@@ -411,7 +411,7 @@ export function WeddingInvitationPage() {
           {
             id: 'photo-1',
             url: '/images/couple-1.jpg',
-            captionKm: 'ខេង សីលា & សុឹង ផាណេត',
+            captionKm: 'ខេង សីលា & ស៊ឹង ផាណេត',
             captionEn: 'Kheng Sila & Sueng Phanet',
           },
         ];

@@ -161,7 +161,7 @@ function verifyStatelessAdminToken(token: string): { valid: boolean; username?: 
 export function getDefaultSettings(): WeddingSettings {
   return {
     groomNameKm: 'ខេង សីលា',
-    brideNameKm: 'សុឹង ផាណេត',
+    brideNameKm: 'ស៊ឹង ផាណេត',
     coupleNameEn: 'KHENG SILA & SUENG PHANET',
     groomNameEn: 'KHENG SILA',
     brideNameEn: 'SUENG PHANET',
@@ -194,13 +194,13 @@ export function getDefaultSettings(): WeddingSettings {
     invitationMessageEn:
       'With joyful hearts and highest respect, we cordially invite Your Excellency, Lok Chumteav, Oknha, Ladies and Gentlemen to honor us with your presence and blessings at our wedding celebration.',
     backgroundMusicUrl: 'https://www.youtube.com/watch?v=MOAYZjAarCU&list=RDMOAYZjAarCU&start_radio=1',
-    backgroundMusicTitle: 'បទចម្រៀងអាពាហ៍ពិពាហ៍ — ខេង សីលា & សុឹង ផាណេត',
+    backgroundMusicTitle: 'បទចម្រៀងអាពាហ៍ពិពាហ៍ — ខេង សីលា & ស៊ឹង ផាណេត',
     heroPhotoUrl: '/images/couple-6.jpg',
     galleryPhotos: [
       {
         id: 'gal-1',
         url: '/images/couple-6.jpg',
-        captionKm: 'ខេង សីលា និង សុឹង ផាណេត — សម្លៀកបំពាក់ប្រពៃណីខ្មែរនៅមុខប្រាសាទអង្គរវត្ត',
+        captionKm: 'ខេង សីលា និង ស៊ឹង ផាណេត — សម្លៀកបំពាក់ប្រពៃណីខ្មែរនៅមុខប្រាសាទអង្គរវត្ត',
         captionEn: 'Kheng Sila & Sueng Phanet — Traditional Khmer Attire at Angkor Wat Sunrise',
         aspectRatio: '3:4',
       },
@@ -221,7 +221,7 @@ export function getDefaultSettings(): WeddingSettings {
       {
         id: 'gal-4',
         url: '/images/couple-4.jpg',
-        captionKm: 'ខេង សីលា និង សុឹង ផាណេត — ឯកសណ្ឋានកងយោធពលខេមរភូមិន្ទ និងគ្រូបង្រៀន',
+        captionKm: 'ខេង សីលា និង ស៊ឹង ផាណេត — ឯកសណ្ឋានកងយោធពលខេមរភូមិន្ទ និងគ្រូបង្រៀន',
         captionEn: 'Kheng Sila & Sueng Phanet — Military & Teacher Uniform Portrait with Bouquet',
         aspectRatio: '3:4',
       },
@@ -242,49 +242,49 @@ export function getDefaultSettings(): WeddingSettings {
       {
         id: 'gal-7',
         url: '/images/photo_2026-11-09_22-27-41.jpg',
-        captionKm: 'ខេង សីលា និង សុឹង ផាណេត — កម្រងរូបភាពអនុស្សាវរីយ៍ទី ៧',
+        captionKm: 'ខេង សីលា និង ស៊ឹង ផាណេត — កម្រងរូបភាពអនុស្សាវរីយ៍ទី ៧',
         captionEn: 'Kheng Sila & Sueng Phanet — Pre-Wedding Portrait 7',
         aspectRatio: '3:4',
       },
       {
         id: 'gal-8',
         url: '/images/photo_2026-11-09_22-27-44.jpg',
-        captionKm: 'ខេង សីលា និង សុឹង ផាណេត — កម្រងរូបភាពអនុស្សាវរីយ៍ទី ៨',
+        captionKm: 'ខេង សីលា និង ស៊ឹង ផាណេត — កម្រងរូបភាពអនុស្សាវរីយ៍ទី ៨',
         captionEn: 'Kheng Sila & Sueng Phanet — Pre-Wedding Portrait 8',
         aspectRatio: '3:4',
       },
       {
         id: 'gal-9',
         url: '/images/photo_2026-11-09_22-27-47.jpg',
-        captionKm: 'ខេង សីលា និង សុឹង ផាណេត — កម្រងរូបភាពអនុស្សាវរីយ៍ទី ៩',
+        captionKm: 'ខេង សីលា និង ស៊ឹង ផាណេត — កម្រងរូបភាពអនុស្សាវរីយ៍ទី ៩',
         captionEn: 'Kheng Sila & Sueng Phanet — Pre-Wedding Portrait 9',
         aspectRatio: '3:4',
       },
       {
         id: 'gal-10',
         url: '/images/photo_2026-11-09_22-27-48.jpg',
-        captionKm: 'ខេង សីលា និង សុឹង ផាណេត — កម្រងរូបភាពអនុស្សាវរីយ៍ទី ១០',
+        captionKm: 'ខេង សីលា និង ស៊ឹង ផាណេត — កម្រងរូបភាពអនុស្សាវរីយ៍ទី ១០',
         captionEn: 'Kheng Sila & Sueng Phanet — Pre-Wedding Portrait 10',
         aspectRatio: '3:4',
       },
       {
         id: 'gal-11',
         url: '/images/photo_2026-11-09_22-27-49.jpg',
-        captionKm: 'ខេង សីលា និង សុឹង ផាណេត — កម្រងរូបភាពអនុស្សាវរីយ៍ទី ១១',
+        captionKm: 'ខេង សីលា និង ស៊ឹង ផាណេត — កម្រងរូបភាពអនុស្សាវរីយ៍ទី ១១',
         captionEn: 'Kheng Sila & Sueng Phanet — Pre-Wedding Portrait 11',
         aspectRatio: '3:4',
       },
       {
         id: 'gal-12',
         url: '/images/photo_2026-11-09_22-27-50.jpg',
-        captionKm: 'ខេង សីលា និង សុឹង ផាណេត — កម្រងរូបភាពអនុស្សាវរីយ៍ទី ១២',
+        captionKm: 'ខេង សីលា និង ស៊ឹង ផាណេត — កម្រងរូបភាពអនុស្សាវរីយ៍ទី ១២',
         captionEn: 'Kheng Sila & Sueng Phanet — Pre-Wedding Portrait 12',
         aspectRatio: '3:4',
       },
       {
         id: 'gal-13',
         url: '/images/photo_2026-11-09_22-27-51.jpg',
-        captionKm: 'ខេង សីលា និង សុឹង ផាណេត — កម្រងរូបភាពអនុស្សាវរីយ៍ទី ១៣',
+        captionKm: 'ខេង សីលា និង ស៊ឹង ផាណេត — កម្រងរូបភាពអនុស្សាវរីយ៍ទី ១៣',
         captionEn: 'Kheng Sila & Sueng Phanet — Pre-Wedding Portrait 13',
         aspectRatio: '3:4',
       },
@@ -370,6 +370,36 @@ function hashPassword(password: string, salt: string): string {
   return crypto.pbkdf2Sync(password, salt, 10000, 64, 'sha512').toString('hex');
 }
 
+/**
+ * Fixes Khmer Unicode dotted circle (◌) caused by typing vowel U (\u17BB) before upper vowels (\u17B7-\u17BA)
+ * instead of Khmer Sign Triisap (\u17CA), e.g. converting សុឹង (\u179F\u17BB\u17B9\u1784) -> ស៊ឹង (\u179F\u17CA\u17B9\u1784).
+ */
+function normalizeKhmerText(text: string): string {
+  if (!text) return text;
+  return text.replace(/\u17BB([\u17B7-\u17BA])/g, '\u17CA$1');
+}
+
+function normalizeWeddingSettings(settings: WeddingSettings): WeddingSettings {
+  return {
+    ...settings,
+    groomNameKm: normalizeKhmerText(settings.groomNameKm),
+    brideNameKm: normalizeKhmerText(settings.brideNameKm),
+    groomFatherNameKm: normalizeKhmerText(settings.groomFatherNameKm),
+    groomMotherNameKm: normalizeKhmerText(settings.groomMotherNameKm),
+    brideFatherNameKm: normalizeKhmerText(settings.brideFatherNameKm),
+    brideMotherNameKm: normalizeKhmerText(settings.brideMotherNameKm),
+    invitationTitleKm: normalizeKhmerText(settings.invitationTitleKm),
+    invitationMessageKm: normalizeKhmerText(settings.invitationMessageKm),
+    backgroundMusicTitle: normalizeKhmerText(settings.backgroundMusicTitle),
+    galleryPhotos: Array.isArray(settings.galleryPhotos)
+      ? settings.galleryPhotos.map((p) => ({
+          ...p,
+          captionKm: normalizeKhmerText(p.captionKm),
+        }))
+      : settings.galleryPhotos,
+  };
+}
+
 function loadDb(): DatabaseSchema {
   const defaults = getDefaultSettings();
 
@@ -437,7 +467,7 @@ function loadDb(): DatabaseSchema {
 
       return {
         Admins: admins,
-        WeddingSettings: loadedSettings,
+        WeddingSettings: normalizeWeddingSettings(loadedSettings),
         Guests: Array.isArray(raw.Guests) ? raw.Guests : [],
         Invitations: Array.isArray(raw.Invitations) ? raw.Invitations : [],
         RSVP: Array.isArray(raw.RSVP) ? raw.RSVP : [],
@@ -836,11 +866,11 @@ app.get('/api/public/wedding', async (_req: Request, res: Response) => {
         ) ||
         gasGallery[0]?.url === '/images/couple-1.jpg';
 
-      db.WeddingSettings = {
+      db.WeddingSettings = normalizeWeddingSettings({
         ...db.WeddingSettings,
         ...gasRes.data.settings,
         groomNameKm: gasRes.data.settings.groomNameKm || 'ខេង សីលា',
-        brideNameKm: gasRes.data.settings.brideNameKm || 'សុឹង ផាណេត',
+        brideNameKm: gasRes.data.settings.brideNameKm || 'ស៊ឹង ផាណេត',
         coupleNameEn: gasRes.data.settings.coupleNameEn || 'KHENG SILA & SUENG PHANET',
         backgroundMusicUrl:
           !gasRes.data.settings.backgroundMusicUrl ||
@@ -858,7 +888,7 @@ app.get('/api/public/wedding', async (_req: Request, res: Response) => {
         heroPhotoUrl: useDefaultHero ? defaults.heroPhotoUrl : gasHero,
         galleryPhotos: useDefaultGallery ? defaults.galleryPhotos : gasGallery,
         schedule: defaults.schedule,
-      };
+      });
       if (Array.isArray(gasRes.data.wishes)) {
         db.WeddingWishes = gasRes.data.wishes;
       }
@@ -1353,7 +1383,7 @@ app.post('/api/public/upload-couple-photos', async (req: Request, res: Response)
         url: publicUrl,
         captionKm:
           item.captionKm ||
-          `ខេង សីលា និង សុឹង ផាណេត — រូបភាពអនុស្សាវរីយ៍ទី ${i + 1}`,
+          `ខេង សីលា និង ស៊ឹង ផាណេត — រូបភាពអនុស្សាវរីយ៍ទី ${i + 1}`,
         captionEn:
           item.captionEn ||
           `Kheng Sila & Sueng Phanet — Portrait ${i + 1}`,

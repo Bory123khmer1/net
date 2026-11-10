@@ -319,7 +319,7 @@ export function AdminDashboardPage() {
                 ចូលប្រើប្រាស់ផ្នែក Admin
               </h1>
               <p className="font-khmer-body text-xs sm:text-sm text-[#6E5626]">
-                ខេង សីលា &amp; សុឹង ផាណេត · Admin Login
+                ខេង សីលា &amp; ស៊ឹង ផាណេត · Admin Login
               </p>
             </div>
 
@@ -446,7 +446,7 @@ export function AdminDashboardPage() {
         <div className="text-center space-y-1">
           <KhmerRoyalCrest className="w-16 h-16 mx-auto" />
           <h1 className="font-khmer-title text-xl sm:text-2xl text-[#87522C]">
-            ខេង សីលា &amp; សុឹង ផាណេត
+            ខេង សីលា &amp; ស៊ឹង ផាណេត
           </h1>
           <p className="font-khmer-body text-xs sm:text-sm text-[#6E5626]">
             ផ្នែកបញ្ចូលឈ្មោះភ្ញៀវកិត្តិយស (Admin ID: {adminUser})

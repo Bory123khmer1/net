@@ -69,7 +69,7 @@ export function getGuestShareLinks(
   guest: GuestRecord,
   baseUrl: string,
   groomNameKm = 'ខេង សីលា',
-  brideNameKm = 'សុឹង ផាណេត'
+  brideNameKm = 'ស៊ឹង ផាណេត'
 ) {
   const personalizedUrl = `${baseUrl.replace(/\/$/, '')}/invitation/${guest.slug}`;
   const guestDisplay = guest.khmerName || guest.englishName;
