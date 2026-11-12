@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
+import { motion } from 'motion/react';
 import {
   Calendar,
   CheckCircle2,
@@ -63,6 +64,52 @@ function getInitialChar(name: string): string {
   const trimmed = (name || '').trim();
   if (!trimmed) return 'ភ';
   return Array.from(trimmed)[0].toUpperCase();
+}
+
+const GOLDEN_PETALS = [
+  { id: 1, left: '7%', size: 12, duration: '13s', delay: '0s' },
+  { id: 2, left: '18%', size: 9, duration: '16s', delay: '2.5s' },
+  { id: 3, left: '31%', size: 14, duration: '14s', delay: '5s' },
+  { id: 4, left: '46%', size: 10, duration: '17s', delay: '1.2s' },
+  { id: 5, left: '61%', size: 13, duration: '15s', delay: '3.8s' },
+  { id: 6, left: '74%', size: 9, duration: '12.5s', delay: '6.4s' },
+  { id: 7, left: '86%', size: 12, duration: '15.5s', delay: '2s' },
+  { id: 8, left: '93%', size: 10, duration: '14.5s', delay: '4.5s' },
+];
+
+function GoldenPetalsOverlay() {
+  return (
+    <div className="pointer-events-none fixed inset-0 overflow-hidden z-20 no-print" aria-hidden="true">
+      {GOLDEN_PETALS.map((p) => (
+        <div
+          key={p.id}
+          className="golden-petal"
+          style={{
+            left: p.left,
+            width: `${p.size}px`,
+            height: `${p.size}px`,
+            animationDuration: p.duration,
+            animationDelay: p.delay,
+          }}
+        >
+          <svg viewBox="0 0 24 24" fill="none" className="w-full h-full">
+            <path
+              d="M12 2C15.5 6.5 18 10.5 18 14.5C18 18.5 15.3 21.5 12 22C8.7 21.5 6 18.5 6 14.5C6 10.5 8.5 6.5 12 2Z"
+              fill="url(#petalGold)"
+              fillOpacity="0.65"
+            />
+            <defs>
+              <linearGradient id="petalGold" x1="0" y1="0" x2="24" y2="24">
+                <stop offset="0%" stopColor="#F6E29A" />
+                <stop offset="50%" stopColor="#D4A642" />
+                <stop offset="100%" stopColor="#9B6F18" />
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+      ))}
+    </div>
+  );
 }
 
 export function WeddingInvitationPage() {
@@ -417,7 +464,7 @@ export function WeddingInvitationPage() {
           {
             id: 'photo-1',
             url: '/images/couple-1.jpg',
-            captionKm: 'ខេង សីលា & ស៊ឹង ផាណេត',
+            captionKm: 'ខេន សីលា & ស៊ឹង ផាណេត',
             captionEn: 'Kheng Sila & Sueng Phanet',
           },
         ];
@@ -495,7 +542,7 @@ export function WeddingInvitationPage() {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-[#FAF6F0] px-4 text-center">
         <KhmerRoyalCrest className="w-20 h-20 animate-pulse mb-3" />
-        <p className="font-khmer-title text-lg text-[#87522C]">ខេង សីលា &amp; ស៊ឹង ផាណេត</p>
+        <p className="font-khmer-title text-lg text-[#87522C]">ខេន សីលា &amp; ស៊ឹង ផាណេត</p>
         <p className="font-en-display text-xs tracking-[0.2em] text-[#6E5626] mt-1">
           KHENG SILA &amp; SUENG PHANET
         </p>
@@ -533,6 +580,9 @@ export function WeddingInvitationPage() {
 
   return (
     <div className="min-h-screen bg-[#ECE5D8] text-[#2A2118] relative selection:bg-[#B88928]/20">
+      {/* Floating Golden Petals & Sparkles Motion Overlay */}
+      <GoldenPetalsOverlay />
+
       {/* Animated 3D Physical Envelope Opening Experience */}
       <EnvelopeOpening
         settings={settings}
@@ -603,13 +653,21 @@ export function WeddingInvitationPage() {
 
         {/* 1. HERO COVER & PERSONALIZED GUEST SALUTATION */}
         <section id="hero" className="relative px-3.5 pt-4 pb-5 text-center khmer-card-paper">
-          <div className="relative rounded-2xl border border-[#B88928]/35 bg-[#FAF6F0]/95 px-3.5 py-5 sm:p-7 shadow-card">
+          <motion.div
+            initial={{ opacity: 0, y: 24 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: false, amount: 0.15 }}
+            transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
+            className="relative rounded-2xl border border-[#B88928]/35 bg-[#FAF6F0]/95 px-3.5 py-5 sm:p-7 shadow-card"
+          >
             <KhmerCornerOrnament className="pointer-events-none absolute top-2 left-2 w-8 h-8 sm:w-11 sm:h-11" />
             <KhmerCornerOrnament className="pointer-events-none absolute top-2 right-2 w-8 h-8 sm:w-11 sm:h-11 scale-x-[-1]" />
             <KhmerCornerOrnament className="pointer-events-none absolute bottom-2 left-2 w-8 h-8 sm:w-11 sm:h-11 scale-y-[-1]" />
             <KhmerCornerOrnament className="pointer-events-none absolute bottom-2 right-2 w-8 h-8 sm:w-11 sm:h-11 scale-[-1]" />
 
-            <KhmerRoyalCrest className="w-14 h-14 sm:w-18 sm:h-18 mx-auto mb-1.5" />
+            <div className="animate-crest-float">
+              <KhmerRoyalCrest className="w-14 h-14 sm:w-18 sm:h-18 mx-auto mb-1.5" />
+            </div>
 
             <p className="font-khmer-title text-base sm:text-xl text-[#87522C]">
               {lang === 'km'
@@ -617,7 +675,7 @@ export function WeddingInvitationPage() {
                 : settings.invitationTitleEn || 'The Wedding Celebration Of'}
             </p>
 
-            {/* Couple Names — Balanced single-line on phones */}
+            {/* Couple Names — Balanced single-line on phones with Shimmering Gold Foil */}
             <div className="my-3 sm:my-4 space-y-0.5">
               <h1 className="font-khmer-title text-xl sm:text-3xl text-[#2A2118] flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5">
                 <span className="gold-gradient-text">{settings.groomNameKm}</span>
@@ -631,12 +689,12 @@ export function WeddingInvitationPage() {
               </p>
             </div>
 
-            {/* Hero Couple Portrait Frame */}
+            {/* Hero Couple Portrait Frame with Smooth Ken Burns Motion */}
             <div className="relative mx-auto max-w-xs sm:max-w-sm rounded-xl overflow-hidden border-2 border-[#B88928]/45 shadow-md aspect-[4/5] bg-[#EFE6D5]">
               <ResilientImage
                 src={settings.heroPhotoUrl}
                 alt={`${settings.groomNameKm} & ${settings.brideNameKm}`}
-                className="w-full h-full object-cover object-top"
+                className="w-full h-full object-cover object-top animate-hero-portrait"
               />
               <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent p-3.5 text-center">
                 <p className="font-khmer-title text-xs sm:text-sm text-[#F7E7C4]">
@@ -679,12 +737,18 @@ export function WeddingInvitationPage() {
                 </h2>
               )}
             </div>
-          </div>
+          </motion.div>
         </section>
 
         {/* 2. FORMAL WEDDING INVITATION PLATE & REAL-TIME COUNTDOWN */}
         <section id="invitation" className="px-3.5 py-4">
-          <div className="relative rounded-2xl bg-white/90 border border-[#B88928]/30 px-4 py-6 sm:p-8 text-center shadow-card">
+          <motion.div
+            initial={{ opacity: 0, y: 26 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: false, amount: 0.15 }}
+            transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
+            className="relative rounded-2xl bg-white/90 border border-[#B88928]/30 px-4 py-6 sm:p-8 text-center shadow-card"
+          >
             <KhmerCornerOrnament className="pointer-events-none absolute top-2 left-2 w-8 h-8 sm:w-10 sm:h-10" />
             <KhmerCornerOrnament className="pointer-events-none absolute top-2 right-2 w-8 h-8 sm:w-10 sm:h-10 scale-x-[-1]" />
             <KhmerCornerOrnament className="pointer-events-none absolute bottom-2 left-2 w-8 h-8 sm:w-10 sm:h-10 scale-y-[-1]" />
@@ -752,7 +816,7 @@ export function WeddingInvitationPage() {
               </div>
 
               <div className="flex flex-col items-center justify-center">
-                <Heart className="w-4 h-4 sm:w-5 sm:h-5 text-[#B88928] fill-[#B88928]/25" />
+                <Heart className="w-4 h-4 sm:w-5 sm:h-5 text-[#B88928] fill-[#B88928]/25 animate-heart-beat" />
                 <span className="font-khmer-body text-[10px] sm:text-[11px] text-[#7A5C1D] mt-0.5">
                   {lang === 'km' ? 'ជាគូនឹង' : 'United With'}
                 </span>
@@ -853,17 +917,23 @@ export function WeddingInvitationPage() {
                 </div>
               </div>
             </div>
-          </div>
+          </motion.div>
         </section>
 
         {/* 3. COUPLE PHOTO GALLERY (#gallery) */}
         <section id="gallery" className="py-4">
-          <div className="px-4 text-center mb-3">
-            <h2 className="font-khmer-title text-lg sm:text-2xl text-[#87522C]">
+          <motion.div
+            initial={{ opacity: 0, y: 18 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: false, amount: 0.25 }}
+            transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+            className="px-4 text-center mb-3"
+          >
+            <h2 className="font-khmer-title text-lg sm:text-2xl gold-gradient-text">
               {lang === 'km' ? 'កម្រងរូបភាពអនុស្សាវរីយ៍' : 'Pre-Wedding Portrait Gallery'}
             </h2>
             <KhmerSectionDivider className="w-36 h-5 mx-auto mt-1" />
-          </div>
+          </motion.div>
 
           {/* 4-Row Continuous Horizontal Sliding Photo Marquee (No Static Grid Below) */}
           <div className="space-y-2.5">
@@ -1208,9 +1278,15 @@ export function WeddingInvitationPage() {
 
         {/* 4. WEDDING CEREMONY SCHEDULE TIMELINE (#schedule) */}
         <section id="schedule" className="px-3.5 py-4">
-          <div className="rounded-2xl bg-white/90 border border-[#B88928]/30 p-5 sm:p-7 shadow-card">
+          <motion.div
+            initial={{ opacity: 0, y: 24 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: false, amount: 0.15 }}
+            transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
+            className="rounded-2xl bg-white/90 border border-[#B88928]/30 p-5 sm:p-7 shadow-card"
+          >
             <div className="text-center mb-5">
-              <h2 className="font-khmer-title text-lg sm:text-2xl text-[#87522C]">
+              <h2 className="font-khmer-title text-lg sm:text-2xl gold-gradient-text">
                 {lang === 'km'
                   ? 'កម្មវិធីសិរីមង្គលអាពាហ៍ពិពាហ៍'
                   : 'Wedding Ceremony Schedule'}
@@ -1220,7 +1296,18 @@ export function WeddingInvitationPage() {
 
             <div className="relative pl-5 border-l-2 border-[#B88928]/35 space-y-5">
               {settings.schedule.map((item, idx) => (
-                <div key={item.id || idx} className="relative">
+                <motion.div
+                  key={item.id || idx}
+                  initial={{ opacity: 0, x: -16 }}
+                  whileInView={{ opacity: 1, x: 0 }}
+                  viewport={{ once: false, amount: 0.25 }}
+                  transition={{
+                    duration: 0.5,
+                    delay: idx * 0.08,
+                    ease: [0.16, 1, 0.3, 1],
+                  }}
+                  className="relative"
+                >
                   <span className="absolute -left-[27px] top-1.5 w-3.5 h-3.5 rounded-full bg-foil border-2 border-[#FAF6F0] shadow-xs" />
                   <p className="font-khmer-body font-bold text-xs sm:text-sm text-[#87522C]">
                     {lang === 'km' ? item.timeKm : item.timeEn}
@@ -1235,17 +1322,23 @@ export function WeddingInvitationPage() {
                         : item.descriptionEn || item.descriptionKm}
                     </p>
                   )}
-                </div>
+                </motion.div>
               ))}
             </div>
-          </div>
+          </motion.div>
         </section>
 
         {/* 5. VENUE & GOOGLE MAPS DIRECTIONS (#venue) */}
         <section id="venue" className="px-3.5 py-4">
-          <div className="rounded-2xl bg-white/90 border border-[#B88928]/30 p-5 sm:p-7 text-center shadow-card">
-            <MapPin className="w-6 h-6 text-[#87522C] mx-auto mb-1.5" />
-            <h2 className="font-khmer-title text-lg sm:text-2xl text-[#87522C]">
+          <motion.div
+            initial={{ opacity: 0, y: 24 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: false, amount: 0.15 }}
+            transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
+            className="rounded-2xl bg-white/90 border border-[#B88928]/30 p-5 sm:p-7 text-center shadow-card"
+          >
+            <MapPin className="w-6 h-6 text-[#87522C] mx-auto mb-1.5 animate-bounce" />
+            <h2 className="font-khmer-title text-lg sm:text-2xl gold-gradient-text">
               {lang === 'km' ? 'ទីតាំងប្រារព្ធពិធីមង្គលការ' : 'Wedding Venue & Map'}
             </h2>
             <KhmerSectionDivider className="w-36 h-5 mx-auto my-2" />
@@ -1299,13 +1392,19 @@ export function WeddingInvitationPage() {
                 ព័ត៌មានលម្អិតអំពីទីតាំងប្រារព្ធពិធី និងផែនទី Google Maps អាចកំណត់បាននៅក្នុងផ្នែកគ្រប់គ្រង។
               </p>
             )}
-          </div>
+          </motion.div>
         </section>
 
         {/* 6. RSVP CONFIRMATION FORM (#rsvp — Direct Google Sheets Sync) */}
         <section id="rsvp" className="px-3.5 py-4">
-          <div className="text-center mb-3.5">
-            <h2 className="font-khmer-title text-lg sm:text-2xl text-[#87522C]">
+          <motion.div
+            initial={{ opacity: 0, y: 18 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: false, amount: 0.2 }}
+            transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+            className="text-center mb-3.5"
+          >
+            <h2 className="font-khmer-title text-lg sm:text-2xl gold-gradient-text">
               {lang === 'km' ? 'បញ្ជាក់ការចូលរួម · RSVP' : 'RSVP Confirmation'}
             </h2>
             <p className="font-khmer-body text-xs sm:text-sm text-[#6E5626] mt-0.5">
@@ -1313,9 +1412,15 @@ export function WeddingInvitationPage() {
                 ? 'សូមមេត្តាឆ្លើយតបអំពីការចូលរួមរបស់លោកអ្នក'
                 : 'Kindly confirm your attendance'}
             </p>
-          </div>
+          </motion.div>
 
-          <div className="rounded-2xl bg-white/90 border border-[#B88928]/30 shadow-card p-5 sm:p-6 space-y-4">
+          <motion.div
+            initial={{ opacity: 0, y: 24 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: false, amount: 0.15 }}
+            transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
+            className="rounded-2xl bg-white/90 border border-[#B88928]/30 shadow-card p-5 sm:p-6 space-y-4"
+          >
             {guestInvitation && (
               <div className="text-center pb-3.5 border-b border-[#B88928]/20">
                 <p className="font-khmer-title text-xs sm:text-sm text-[#87522C]">
@@ -1442,13 +1547,19 @@ export function WeddingInvitationPage() {
                 </span>
               </button>
             </form>
-          </div>
+          </motion.div>
         </section>
 
         {/* 7. WEDDING WISHES / GUESTBOOK (#wishes) */}
         <section id="wishes" className="py-4">
-          <div className="px-4 text-center mb-4">
-            <h2 className="font-khmer-title text-lg sm:text-2xl text-[#87522C]">
+          <motion.div
+            initial={{ opacity: 0, y: 18 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: false, amount: 0.2 }}
+            transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+            className="px-4 text-center mb-4"
+          >
+            <h2 className="font-khmer-title text-lg sm:text-2xl gold-gradient-text">
               {lang === 'km' ? 'សារជូនពរ' : 'Wedding Wishes'}
             </h2>
             <p className="font-khmer-body text-xs sm:text-sm text-[#6E5626] mt-0.5">
@@ -1456,7 +1567,7 @@ export function WeddingInvitationPage() {
                 ? 'ចែករំលែកក្ដីស្រឡាញ់ និងពាក្យជូនពរដល់គូស្វាមីភរិយាថ្មី'
                 : 'Share your love and best wishes for the couple'}
             </p>
-          </div>
+          </motion.div>
 
           {/* Continuous Scrolling Wishes Marquee Ticker */}
           {wishes.length > 0 && (
@@ -1495,7 +1606,13 @@ export function WeddingInvitationPage() {
 
           {/* Wish Form Card */}
           <div className="px-3.5">
-            <div className="rounded-2xl bg-white/90 border border-[#B88928]/30 shadow-card p-5 sm:p-6">
+            <motion.div
+              initial={{ opacity: 0, y: 24 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: false, amount: 0.15 }}
+              transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
+              className="rounded-2xl bg-white/90 border border-[#B88928]/30 shadow-card p-5 sm:p-6"
+            >
               <form onSubmit={handleSubmitWish} className="space-y-4">
                 <div className="grid gap-1.5">
                   <label className="text-xs sm:text-sm font-khmer-body font-medium text-[#2A2118]">
@@ -1559,7 +1676,7 @@ export function WeddingInvitationPage() {
                   </span>
                 </button>
               </form>
-            </div>
+            </motion.div>
 
             {/* Approved Wishes Cards */}
             <div className="mt-4 space-y-2.5 max-h-[460px] overflow-y-auto pr-0.5">
@@ -1600,8 +1717,10 @@ export function WeddingInvitationPage() {
 
         {/* 8. FOOTER WITH COUPLE NAMES */}
         <footer className="mt-6 border-t border-[#B88928]/25 pt-6 pb-4 px-4 text-center">
-          <KhmerRoyalCrest className="w-14 h-14 mx-auto mb-1.5" />
-          <p className="font-khmer-title text-base sm:text-xl text-[#87522C]">
+          <div className="animate-crest-float inline-block">
+            <KhmerRoyalCrest className="w-14 h-14 mx-auto mb-1.5" />
+          </div>
+          <p className="font-khmer-title text-base sm:text-xl gold-gradient-text">
             {settings.groomNameKm} &amp; {settings.brideNameKm}
           </p>
           <p className="font-en-display text-xs tracking-[0.2em] text-[#5C4414] font-semibold mt-0.5">

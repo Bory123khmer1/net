@@ -6,7 +6,7 @@
 export const GOOGLE_APPS_SCRIPT_CODE = `/**
  * ============================================================================
  * KHENG SILA & SUENG PHANET — WEDDING INVITATION BACKEND (Google Apps Script)
- * Groom: ខេង សីលា | Bride: ស៊ឹង ផាណេត
+ * Groom: ខេន សីលា | Bride: ស៊ឹង ផាណេត
  * Wedding Date: Friday, December 4, 2026 at 5:00 PM
  * ============================================================================
  *
@@ -172,7 +172,7 @@ function getSettingsObject() {
     }
   }
   return Object.assign({
-    groomNameKm: 'ខេង សីលា',
+    groomNameKm: 'ខេន សីលា',
     brideNameKm: 'ស៊ឹង ផាណេត',
     coupleNameEn: 'KHENG SILA & SUENG PHANET',
     groomNameEn: 'KHENG SILA',
@@ -541,7 +541,7 @@ function testTelegramConnection() {
   const testMsg =
     '🔔 សារសាកល្បងប្រព័ន្ធ Telegram Bot\\n' +
     '━━━━━━━━━━━━━━━━━━\\n' +
-    '💒 ពិធីមង្គលការ៖ ខេង សីលា & ស៊ឹង ផាណេត\\n' +
+    '💒 ពិធីមង្គលការ៖ ខេន សីលា & ស៊ឹង ផាណេត\\n' +
     '📅 កាលបរិច្ឆេទ៖ ថ្ងៃសុក្រ ទី០៤ ខែធ្នូ ឆ្នាំ២០២៦ (ម៉ោង ៥:០០ ល្ងាច)\\n' +
     '🕒 ម៉ោងសាកល្បង៖ ' + now + '\\n' +
     '━━━━━━━━━━━━━━━━━━\\n' +
@@ -640,7 +640,7 @@ function submitWeddingWish(payload) {
     '💬 សារជូនពរ៖\\n«' + message + '»\\n' +
     '━━━━━━━━━━━━━━━━━━\\n' +
     '🕒 ម៉ោង៖ ' + formattedTime + '\\n' +
-    '💒 ពិធីមង្គលការ៖ ខេង សីលា & ស៊ឹង ផាណេត'
+    '💒 ពិធីមង្គលការ៖ ខេន សីលា & ស៊ឹង ផាណេត'
   );
 
   const tgResult = sendTelegramNotification(tgText, false);
@@ -762,7 +762,7 @@ function submitOrUpdateRsvp(payload) {
     (message ? '💬 សារជូនពរ៖ «' + message + '»\\n' : '') +
     '━━━━━━━━━━━━━━━━━━\\n' +
     '🕒 ម៉ោង៖ ' + formattedTime + '\\n' +
-    '💒 ពិធីមង្គលការ៖ ខេង សីលា & ស៊ឹង ផាណេត'
+    '💒 ពិធីមង្គលការ៖ ខេន សីលា & ស៊ឹង ផាណេត'
   );
 
   const tgResult = sendTelegramNotification(tgText, false);

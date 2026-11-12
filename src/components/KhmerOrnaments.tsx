@@ -162,7 +162,7 @@ export function ResilientImage({
         className={`flex flex-col items-center justify-center bg-gradient-to-br from-[#F7F1E3] via-[#F2E6CC] to-[#E8D5B0] border border-[#B88928]/30 p-6 text-center ${className}`}
       >
         <KhmerRoyalCrest className="w-20 h-20 mb-3 opacity-85" />
-        <p className="font-khmer-title text-sm text-[#8B6514]">ខេង សីលា &amp; ស៊ឹង ផាណេត</p>
+        <p className="font-khmer-title text-sm text-[#8B6514]">ខេន សីលា &amp; ស៊ឹង ផាណេត</p>
         <p className="font-en-display text-xs tracking-widest text-[#6E5626] mt-1 uppercase">
           {fallbackTitle}
         </p>

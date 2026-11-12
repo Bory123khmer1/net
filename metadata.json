@@ -1,6 +1,6 @@
 {
   "name": "Kheng Sila & Sueng Phanet — Khmer Luxury Wedding Invitation",
-  "description": "អាពាហ៍ពិពាហ៍ ខេង សីលា និង ស៊ឹង ផាណេត | Official Digital Khmer Luxury Gold Wedding Invitation, Personalized Guest QR System, RSVP & Guestbook connected to Google Sheets and Telegram Bot.",
+  "description": "អាពាហ៍ពិពាហ៍ ខេន សីលា និង ស៊ឹង ផាណេត | Official Digital Khmer Luxury Gold Wedding Invitation, Personalized Guest QR System, RSVP & Guestbook connected to Google Sheets and Telegram Bot.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

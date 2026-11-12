@@ -50,15 +50,108 @@
 }
 
 /* Inline-block + vertical padding prevents -webkit-background-clip: text from cutting off Khmer diacritics */
+@keyframes gold-foil-shimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
 .gold-gradient-text {
   display: inline-block;
   padding-top: 0.16em;
   padding-bottom: 0.16em;
   line-height: 2.0;
-  background: linear-gradient(135deg, #7A5210 0%, #C99E32 38%, #9B6F18 68%, #6D490C 100%);
+  background: linear-gradient(
+    110deg,
+    #7A5210 0%,
+    #C99E32 25%,
+    #F3D77D 48%,
+    #B88928 72%,
+    #6D490C 100%
+  );
+  background-size: 220% auto;
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
+  animation: gold-foil-shimmer 5.5s ease-in-out infinite;
+}
+
+@keyframes crest-float {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(0, -5px, 0) scale(1.03);
+  }
+}
+
+.animate-crest-float {
+  animation: crest-float 3.6s ease-in-out infinite;
+}
+
+@keyframes heart-beat-pulse {
+  0%, 100% {
+    transform: scale(1);
+  }
+  30% {
+    transform: scale(1.22);
+  }
+  50% {
+    transform: scale(0.95);
+  }
+  70% {
+    transform: scale(1.15);
+  }
+}
+
+.animate-heart-beat {
+  animation: heart-beat-pulse 2.2s ease-in-out infinite;
+}
+
+@keyframes hero-ken-burns {
+  0%, 100% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.065) translate3d(0, -1.5%, 0);
+  }
+}
+
+.animate-hero-portrait {
+  will-change: transform;
+  animation: hero-ken-burns 14s ease-in-out infinite;
+}
+
+@keyframes golden-petal-fall {
+  0% {
+    transform: translate3d(0, -10vh, 0) rotate(0deg);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.75;
+  }
+  85% {
+    opacity: 0.65;
+  }
+  100% {
+    transform: translate3d(28px, 105vh, 0) rotate(320deg);
+    opacity: 0;
+  }
+}
+
+.golden-petal {
+  position: fixed;
+  top: -5vh;
+  pointer-events: none;
+  z-index: 25;
+  will-change: transform, opacity;
+  animation: golden-petal-fall linear infinite;
 }
 
 .gold-metallic-border {

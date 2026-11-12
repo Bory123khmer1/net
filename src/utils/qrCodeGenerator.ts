@@ -68,7 +68,7 @@ export async function downloadBulkGuestQrZip(
 export function getGuestShareLinks(
   guest: GuestRecord,
   baseUrl: string,
-  groomNameKm = 'ខេង សីលា',
+  groomNameKm = 'ខេន សីលា',
   brideNameKm = 'ស៊ឹង ផាណេត'
 ) {
   const personalizedUrl = `${baseUrl.replace(/\/$/, '')}/invitation/${guest.slug}`;
