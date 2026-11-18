@@ -83,6 +83,10 @@ interface RuntimeSecrets {
   gasLastError: string | null;
   telegramBotToken: string; // Stored strictly server-side or in GAS Script Properties; NEVER returned to client
   telegramChatId: string;
+  telegramBotUsername?: string;
+  telegramBotFirstName?: string;
+  publicWebsiteUrl?: string;
+  telegramLastUpdateId?: number;
 }
 
 interface DatabaseSchema {
@@ -329,6 +333,13 @@ export function getDefaultSettings(): WeddingSettings {
 const DEFAULT_GAS_WEB_APP_URL =
   'https://script.google.com/macros/s/AKfycbwtMCfrMhujY1JHFP6LQLnLfni69CGWoTuoleHzacBctFn7jCf7shv1eGdMao7D1C3B/exec';
 
+const DEFAULT_TELEGRAM_BOT_TOKEN = '9058385149:AAEBjRbW_3qBds1_JVbgOW9APVSPKATsjeY';
+const DEFAULT_TELEGRAM_CHAT_ID = '786454995,1167315493';
+
+const DEFAULT_PUBLIC_WEBSITE_URL =
+  process.env.PUBLIC_SITE_URL ||
+  'https://net-taupe-three.vercel.app';
+
 function loadRuntimeSecrets(): RuntimeSecrets {
   const defaults: RuntimeSecrets = {
     gasWebAppUrl: process.env.GAS_WEB_APP_URL || DEFAULT_GAS_WEB_APP_URL,
@@ -336,13 +347,22 @@ function loadRuntimeSecrets(): RuntimeSecrets {
     gasConnected: true,
     gasLastVerifiedAt: null,
     gasLastError: null,
-    telegramBotToken: process.env.TELEGRAM_BOT_TOKEN || '',
-    telegramChatId: process.env.TELEGRAM_CHAT_ID || '',
+    telegramBotToken: process.env.TELEGRAM_BOT_TOKEN || DEFAULT_TELEGRAM_BOT_TOKEN,
+    telegramChatId: process.env.TELEGRAM_CHAT_ID || DEFAULT_TELEGRAM_CHAT_ID,
+    telegramBotUsername: 'happy1222_bot',
+    telegramBotFirstName: 'ពាក្យជូនពរ',
+    publicWebsiteUrl: DEFAULT_PUBLIC_WEBSITE_URL,
+    telegramLastUpdateId: 0,
   };
 
   if (fs.existsSync(RUNTIME_CONFIG_FILE)) {
     try {
       const parsed = JSON.parse(fs.readFileSync(RUNTIME_CONFIG_FILE, 'utf-8'));
+      const savedSite = String(parsed.publicWebsiteUrl || '').trim();
+      const useSiteUrl =
+        !savedSite || savedSite.includes('.run.app')
+          ? DEFAULT_PUBLIC_WEBSITE_URL
+          : savedSite;
       return {
         ...defaults,
         ...parsed,
@@ -350,6 +370,8 @@ function loadRuntimeSecrets(): RuntimeSecrets {
         gasApiSecret: parsed.gasApiSecret || defaults.gasApiSecret,
         telegramBotToken: parsed.telegramBotToken || defaults.telegramBotToken,
         telegramChatId: parsed.telegramChatId || defaults.telegramChatId,
+        publicWebsiteUrl: useSiteUrl,
+        telegramLastUpdateId: Number(parsed.telegramLastUpdateId || 0),
       };
     } catch {
       return defaults;
@@ -553,13 +575,41 @@ function formatPhnomPenhTime(date = new Date()): string {
 }
 
 function createSlug(input: string): string {
-  const cleaned = input
-    .toLowerCase()
+  const cleaned = normalizeKhmerText(input)
     .trim()
-    .replace(/[^a-z0-9\u1780-\u17FF\s-]/g, '')
+    .replace(/[^a-zA-Z0-9\u1780-\u17FF\u19E0-\u19FF.&()\s-]/g, '')
     .replace(/\s+/g, '-')
     .replace(/-+/g, '-');
   return cleaned || `guest-${crypto.randomBytes(3).toString('hex')}`;
+}
+
+function decodeSlugToGuestName(slugOrToken: string, queryName?: string): string {
+  if (queryName && queryName.trim()) {
+    return normalizeKhmerText(queryName.trim());
+  }
+  try {
+    const decoded = decodeURIComponent(slugOrToken);
+    return normalizeKhmerText(
+      decoded
+        .replace(/[-_]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+    );
+  } catch {
+    return normalizeKhmerText(
+      slugOrToken
+        .replace(/[-_]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+    );
+  }
+}
+
+function escapeTelegramHtml(text: string): string {
+  return String(text || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
 }
 
 function maskUrl(url: string): string {
@@ -598,6 +648,8 @@ async function callGoogleAppsScript(
       body: JSON.stringify({
         action,
         apiSecret: secrets.gasApiSecret || undefined,
+        gasWebAppUrl: secrets.gasWebAppUrl,
+        websiteUrl: secrets.publicWebsiteUrl || DEFAULT_PUBLIC_WEBSITE_URL,
         ...payload,
       }),
     });
@@ -655,47 +707,53 @@ async function dispatchTelegramMessage(
   const secrets = loadRuntimeSecrets();
 
   if (secrets.telegramBotToken && secrets.telegramChatId) {
-    try {
-      const tgUrl = `https://api.telegram.org/bot${secrets.telegramBotToken}/sendMessage`;
-      const res = await fetch(tgUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          chat_id: secrets.telegramChatId,
-          text: messageText,
-        }),
-      });
-      const json: any = await res.json();
-      if (res.ok && json.ok) {
-        appendLog(
-          db,
-          'TELEGRAM_NOTIFICATION_SENT',
-          'telegram-bot',
-          'SUCCESS',
-          `Telegram notification delivered to Chat ID ${maskChatId(secrets.telegramChatId)}.`
-        );
-        return { ok: true };
-      } else {
-        const errMsg = json?.description || `HTTP ${res.status}`;
-        appendLog(
-          db,
-          'TELEGRAM_NOTIFICATION_FAILED',
-          'telegram-bot',
-          'ERROR',
-          `Telegram API rejected message: ${errMsg}`
-        );
-        return { ok: false, error: errMsg };
+    const chatIds = String(secrets.telegramChatId)
+      .split(',')
+      .map((id) => id.trim())
+      .filter(Boolean);
+    const tgUrl = `https://api.telegram.org/bot${secrets.telegramBotToken}/sendMessage`;
+    let anySuccess = false;
+    let lastErrMsg = '';
+
+    for (const targetChatId of chatIds) {
+      try {
+        const res = await fetch(tgUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            chat_id: targetChatId,
+            text: messageText,
+          }),
+        });
+        const json: any = await res.json();
+        if (res.ok && json.ok) {
+          anySuccess = true;
+        } else {
+          lastErrMsg = json?.description || `HTTP ${res.status}`;
+        }
+      } catch (err: any) {
+        lastErrMsg = err?.message || String(err);
       }
-    } catch (err: any) {
-      const errMsg = err?.message || String(err);
+    }
+
+    if (anySuccess) {
+      appendLog(
+        db,
+        'TELEGRAM_NOTIFICATION_SENT',
+        'telegram-bot',
+        'SUCCESS',
+        `Telegram notification delivered to Chat ID ${maskChatId(secrets.telegramChatId)}.`
+      );
+      return { ok: true };
+    } else {
       appendLog(
         db,
         'TELEGRAM_NOTIFICATION_FAILED',
         'telegram-bot',
         'ERROR',
-        `Telegram request failed: ${errMsg}`
+        `Telegram API rejected message: ${lastErrMsg}`
       );
-      return { ok: false, error: errMsg };
+      return { ok: false, error: lastErrMsg };
     }
   }
 
@@ -733,6 +791,378 @@ async function dispatchTelegramMessage(
     error:
       'Telegram Bot Token and Chat ID are not configured yet. Please configure them in Setup / Admin Settings.',
   };
+}
+
+/**
+ * Sends a direct reply message to a specific Telegram chat_id (used when the user writes a guest name in the Bot).
+ */
+async function sendTelegramReplyToChat(
+  botToken: string,
+  chatId: string | number,
+  htmlText: string,
+  plainFallbackText: string,
+  replyMarkup?: Record<string, unknown>
+): Promise<boolean> {
+  if (!botToken || !chatId) return false;
+  const tgUrl = `https://api.telegram.org/bot${botToken}/sendMessage`;
+
+  try {
+    const previewImageUrl = 'https://net-taupe-three.vercel.app/images/couple-6.jpg';
+    const htmlWithPreviewLink = `<a href="${previewImageUrl}">&#8203;</a>${htmlText}`;
+    const bodyPayload: Record<string, unknown> = {
+      chat_id: chatId,
+      text: htmlWithPreviewLink,
+      parse_mode: 'HTML',
+      disable_web_page_preview: false,
+      link_preview_options: {
+        is_disabled: false,
+        url: previewImageUrl,
+        prefer_large_media: true,
+        show_above_text: true,
+      },
+    };
+    if (replyMarkup) {
+      bodyPayload.reply_markup = replyMarkup;
+    }
+
+    const res = await fetch(tgUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(bodyPayload),
+    });
+    const json: any = await res.json();
+    if (res.ok && json.ok) {
+      return true;
+    }
+
+    // Fallback without HTML or inline_keyboard if Telegram rejected formatting/URL
+    const fallbackRes = await fetch(tgUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: chatId,
+        text: plainFallbackText,
+        disable_web_page_preview: false,
+      }),
+    });
+    const fallbackJson: any = await fallbackRes.json();
+    return Boolean(fallbackRes.ok && fallbackJson.ok);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Creates or retrieves a guest record by name and returns the GuestRecord + full personalized link.
+ */
+async function createOrGetGuestByName(
+  rawGuestName: string,
+  baseUrlOverride?: string
+): Promise<{ guest: GuestRecord; inviteUrl: string; readableUrl: string }> {
+  const cleanName = normalizeKhmerText(rawGuestName.trim());
+  const db = loadDb();
+  const secrets = loadRuntimeSecrets();
+
+  let existing = db.Guests.find(
+    (g) =>
+      g.khmerName.trim().toLowerCase() === cleanName.toLowerCase() ||
+      (g.englishName && g.englishName.trim().toLowerCase() === cleanName.toLowerCase())
+  );
+
+  if (!existing) {
+    const baseSlug = createSlug(cleanName);
+    let slug = baseSlug;
+    let counter = 2;
+    while (db.Guests.some((g) => String(g.slug || '').toLowerCase() === slug.toLowerCase())) {
+      slug = `${baseSlug}-${counter++}`;
+    }
+
+    const guestId = `GST-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+    const invitationToken = crypto.randomBytes(16).toString('hex');
+    const nowIso = new Date().toISOString();
+
+    existing = {
+      guestId,
+      khmerName: cleanName,
+      englishName: '',
+      slug,
+      invitationToken,
+      phoneNumber: '',
+      category: 'Friends',
+      allowedAttendees: 2,
+      invitationStatus: 'Created',
+      rsvpStatus: 'Pending',
+      confirmedAttendees: 0,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+
+    db.Guests.unshift(existing);
+    db.Invitations.unshift({
+      invitationId: `INV-${guestId}`,
+      guestId,
+      slug,
+      invitationToken,
+      personalizedUrl: `/invitation/${slug}`,
+      status: 'Created',
+      openedAt: '',
+      sentAt: '',
+      createdAt: nowIso,
+    });
+
+    appendLog(
+      db,
+      'TELEGRAM_CREATE_GUEST',
+      'telegram-bot',
+      'SUCCESS',
+      `Created guest "${cleanName}" via Telegram Bot -> /invitation/${slug}`
+    );
+    saveDb(db);
+
+    if (secrets.gasWebAppUrl) {
+      await callGoogleAppsScript('createGuest', {
+        guest: {
+          ...existing,
+          personalizedUrl: `/invitation/${existing.slug}`,
+        },
+      }).catch(() => {});
+    }
+  } else if (secrets.gasWebAppUrl) {
+    // Also ensure existing guest exists in Google Sheets so Vercel link works 100%
+    await callGoogleAppsScript('createGuest', {
+      guest: {
+        ...existing,
+        personalizedUrl: `/invitation/${existing.slug}`,
+      },
+    }).catch(() => {});
+  }
+
+  const base = String(
+    baseUrlOverride || secrets.publicWebsiteUrl || DEFAULT_PUBLIC_WEBSITE_URL
+  ).replace(/\/+$/, '');
+
+  const inviteUrl = `${base}/invitation/${encodeURIComponent(existing.slug)}`;
+  const readableUrl = `${base}/invitation/${existing.slug}`;
+
+  return { guest: existing, inviteUrl, readableUrl };
+}
+
+/**
+ * Processes an incoming Telegram Update (from Webhook or getUpdates polling).
+ * When the user writes any guest name (or multiple guest names on separate lines),
+ * automatically creates the guest(s) and replies with the personalized invitation link(s).
+ */
+async function handleIncomingTelegramUpdate(
+  update: any,
+  botTokenOverride?: string,
+  siteUrlOverride?: string
+): Promise<void> {
+  const message = update?.message || update?.edited_message || update?.channel_post;
+  if (!message || !message.chat || !message.text) return;
+
+  const chatId = message.chat.id;
+  const rawText = String(message.text || '').trim();
+  if (!rawText) return;
+
+  const secrets = loadRuntimeSecrets();
+  const botToken = botTokenOverride || secrets.telegramBotToken;
+  if (!botToken) return;
+
+  // Automatically remember the user's chat_id if not yet configured so RSVP & Wish notifications work automatically
+  if (!secrets.telegramChatId && chatId) {
+    secrets.telegramChatId = String(chatId);
+    saveRuntimeSecrets(secrets);
+  }
+  if (siteUrlOverride && siteUrlOverride.startsWith('http')) {
+    secrets.publicWebsiteUrl = siteUrlOverride.replace(/\/+$/, '');
+    saveRuntimeSecrets(secrets);
+  }
+
+  const baseUrl = String(
+    siteUrlOverride || secrets.publicWebsiteUrl || DEFAULT_PUBLIC_WEBSITE_URL
+  ).replace(/\/+$/, '');
+
+  const lowerCmd = rawText.toLowerCase();
+
+  // 1. Handle /start or /help
+  if (lowerCmd === '/start' || lowerCmd === '/help' || lowerCmd.startsWith('/start ')) {
+    const welcomeHtml = [
+      '🙏 <b>សួស្តី! ស្វាគមន៍មកកាន់ Bot បង្កើតសំបុត្រអញ្ជើញអាពាហ៍ពិពាហ៍</b>',
+      '💒 <b>ខេន សីលា &amp; ស៊ឹង ផាណេត</b>',
+      '━━━━━━━━━━━━━━━━━━',
+      '✍️ <b>របៀបបង្កើត Link សំបុត្រអញ្ជើញ៖</b>',
+      'គ្រាន់តែសរសេរ <b>«ឈ្មោះភ្ញៀវកិត្តិយស»</b> រួចផ្ញើមកក្នុង Bot នេះ នោះ Bot នឹងបង្កើតជា <b>Link សំបុត្រអញ្ជើញ</b> ត្រឡប់មកវិញភ្លាមៗដោយមិនចាំបាច់ចូល Website Admin!',
+      '',
+      '📌 <b>ឧទាហរណ៍ (សរសេរ ១ ឈ្មោះ ឬ ច្រើនឈ្មោះចុះបន្ទាត់ក៏បាន)៖</b>',
+      '<code>ឯកឧត្តម សុខ ដារ៉ា និង លោកជំទាវ</code>',
+      '<code>លោក ចាន់ សុភា និង ភរិយា</code>',
+      '━━━━━━━━━━━━━━━━━━',
+      '📋 វាយពាក្យ /list ដើម្បីមើលបញ្ជីឈ្មោះភ្ញៀវដែលបានបង្កើតរួច។',
+    ].join('\n');
+
+    await sendTelegramReplyToChat(
+      botToken,
+      chatId,
+      welcomeHtml,
+      welcomeHtml.replace(/<[^>]+>/g, '')
+    );
+    return;
+  }
+
+  // 2. Handle /list or បញ្ជីភ្ញៀវ
+  if (lowerCmd === '/list' || lowerCmd === '/guests' || rawText === 'បញ្ជីភ្ញៀវ') {
+    const db = loadDb();
+    const recentGuests = db.Guests.slice(0, 20);
+    if (recentGuests.length === 0) {
+      const emptyMsg =
+        '📋 មិនទាន់មានឈ្មោះភ្ញៀវនៅឡើយទេ។ សូមសរសេរឈ្មោះភ្ញៀវផ្ញើមកទីនេះដើម្បីបង្កើត Link សំបុត្រអញ្ជើញ!';
+      await sendTelegramReplyToChat(botToken, chatId, emptyMsg, emptyMsg);
+      return;
+    }
+
+    const linesHtml = [
+      `📋 <b>បញ្ជីឈ្មោះភ្ញៀវ (${db.Guests.length} នាក់)៖</b>`,
+      '━━━━━━━━━━━━━━━━━━',
+    ];
+    const linesPlain = [
+      `📋 បញ្ជីឈ្មោះភ្ញៀវ (${db.Guests.length} នាក់)៖`,
+      '━━━━━━━━━━━━━━━━━━',
+    ];
+
+    recentGuests.forEach((g, idx) => {
+      const name = g.khmerName || g.englishName || 'ភ្ញៀវកិត្តិយស';
+      const link = `${baseUrl}/invitation/${encodeURIComponent(g.slug)}`;
+      linesHtml.push(`${idx + 1}. <b>${escapeTelegramHtml(name)}</b>\n<code>${link}</code>`);
+      linesPlain.push(`${idx + 1}. ${name}\n${link}`);
+    });
+
+    await sendTelegramReplyToChat(
+      botToken,
+      chatId,
+      linesHtml.join('\n\n'),
+      linesPlain.join('\n\n')
+    );
+    return;
+  }
+
+  // 3. Parse 1 or multiple guest names from the message text
+  const rawLines = rawText
+    .split(/\r?\n/)
+    .map((line) =>
+      line
+        .replace(/^\/(link|add|guest|invite)\s+/i, '')
+        .replace(/^[\d១២៣៤៥៦៧៨៩០]+[.)]\s*/, '')
+        .replace(/^[-•*]\s*/, '')
+        .trim()
+    )
+    .filter((line) => line.length > 0 && !line.startsWith('/'));
+
+  if (rawLines.length === 0) {
+    const helpMsg =
+      '✍️ សូមសរសេរឈ្មោះភ្ញៀវកិត្តិយស (ឧ. ឯកឧត្តម សុខ ដារ៉ា និង លោកជំទាវ) ដើម្បីទទួលបាន Link សំបុត្រអញ្ជើញ។';
+    await sendTelegramReplyToChat(botToken, chatId, helpMsg, helpMsg);
+    return;
+  }
+
+  const createdItems: Array<{
+    name: string;
+    inviteUrl: string;
+    readableUrl: string;
+  }> = [];
+
+  for (const line of rawLines.slice(0, 25)) {
+    const { guest, inviteUrl, readableUrl } = await createOrGetGuestByName(line, baseUrl);
+    createdItems.push({
+      name: guest.khmerName || guest.englishName || line,
+      inviteUrl,
+      readableUrl,
+    });
+  }
+
+  if (createdItems.length === 1) {
+    const item = createdItems[0];
+    const safeName = escapeTelegramHtml(item.name);
+
+    const htmlReply = [
+      '💌 <b>បង្កើតសំបុត្រអញ្ជើញរួចរាល់!</b>',
+      '━━━━━━━━━━━━━━━━━━',
+      `👤 ឈ្មោះភ្ញៀវ៖ <b>${safeName}</b>`,
+      '',
+      '🔗 <b>តំណភ្ជាប់សំបុត្រអញ្ជើញ (ចុចដើម្បីបើកមើល)៖</b>',
+      item.inviteUrl,
+      '',
+      '📋 <b>ចុចលើប្រអប់ខាងក្រោម ១ ដងដើម្បី Copy Link៖</b>',
+      `<code>${item.inviteUrl}</code>`,
+      '━━━━━━━━━━━━━━━━━━',
+      '💒 ពិធីមង្គលការ៖ <b>ខេន សីលា &amp; ស៊ឹង ផាណេត</b>',
+    ].join('\n');
+
+    const plainReply = [
+      '💌 បង្កើតសំបុត្រអញ្ជើញរួចរាល់!',
+      '━━━━━━━━━━━━━━━━━━',
+      `👤 ឈ្មោះភ្ញៀវ៖ ${item.name}`,
+      '',
+      '🔗 តំណភ្ជាប់សំបុត្រអញ្ជើញ៖',
+      item.inviteUrl,
+      '━━━━━━━━━━━━━━━━━━',
+      '💒 ពិធីមង្គលការ៖ ខេន សីលា & ស៊ឹង ផាណេត',
+    ].join('\n');
+
+    const isHttpsPublic =
+      item.inviteUrl.startsWith('https://') && !item.inviteUrl.includes('localhost');
+    const shareText = `សូមគោរពអញ្ជើញ ${item.name} ចូលរួមជាភ្ញៀវកិត្តិយសក្នុងពិធីមង្គលអាពាហ៍ពិពាហ៍ ខេន សីលា & ស៊ឹង ផាណេត`;
+    const replyMarkup = isHttpsPublic
+      ? {
+          inline_keyboard: [
+            [
+              {
+                text: '🌐 បើកមើលសំបុត្រអញ្ជើញ',
+                url: item.inviteUrl,
+              },
+            ],
+            [
+              {
+                text: '📤 ផ្ញើសំបុត្រនេះទៅកាន់ភ្ញៀវ (Share)',
+                url: `https://t.me/share/url?url=${encodeURIComponent(
+                  item.inviteUrl
+                )}&text=${encodeURIComponent(shareText)}`,
+              },
+            ],
+          ],
+        }
+      : undefined;
+
+    await sendTelegramReplyToChat(botToken, chatId, htmlReply, plainReply, replyMarkup);
+  } else {
+    const htmlLines = [
+      `💌 <b>បង្កើតសំបុត្រអញ្ជើញចំនួន ${createdItems.length} រួចរាល់!</b>`,
+      '━━━━━━━━━━━━━━━━━━',
+    ];
+    const plainLines = [
+      `💌 បង្កើតសំបុត្រអញ្ជើញចំនួន ${createdItems.length} រួចរាល់!`,
+      '━━━━━━━━━━━━━━━━━━',
+    ];
+
+    createdItems.forEach((item, idx) => {
+      htmlLines.push(
+        `${idx + 1}. 👤 <b>${escapeTelegramHtml(item.name)}</b>\n🔗 ${item.inviteUrl}\n📋 Copy: <code>${item.inviteUrl}</code>`
+      );
+      plainLines.push(`${idx + 1}. 👤 ${item.name}\n🔗 ${item.inviteUrl}`);
+    });
+
+    htmlLines.push('━━━━━━━━━━━━━━━━━━');
+    htmlLines.push('💒 ពិធីមង្គលការ៖ <b>ខេន សីលា &amp; ស៊ឹង ផាណេត</b>');
+
+    plainLines.push('━━━━━━━━━━━━━━━━━━');
+    plainLines.push('💒 ពិធីមង្គលការ៖ ខេន សីលា & ស៊ឹង ផាណេត');
+
+    await sendTelegramReplyToChat(
+      botToken,
+      chatId,
+      htmlLines.join('\n\n'),
+      plainLines.join('\n\n')
+    );
+  }
 }
 
 function computeStatistics(db: DatabaseSchema): DashboardStatistics {
@@ -941,7 +1371,7 @@ app.get('/api/public/invitation/:slugOrToken', async (req: Request, res: Respons
     }
   }
 
-  const guest = db.Guests.find(
+  let guest = db.Guests.find(
     (g) =>
       g.invitationToken === slugOrToken ||
       (queryToken &&
@@ -949,6 +1379,46 @@ app.get('/api/public/invitation/:slugOrToken', async (req: Request, res: Respons
         g.slug.toLowerCase() === slugOrToken.toLowerCase()) ||
       g.slug.toLowerCase() === slugOrToken.toLowerCase()
   );
+
+  // If the invitation link was generated via Telegram Bot or opened across serverless cold starts,
+  // automatically decode the guest name from the slug (or ?name= param) and register the guest!
+  if (!guest) {
+    const queryName = String(req.query.name || '').trim();
+    const decodedName = decodeSlugToGuestName(slugOrToken, queryName);
+    if (decodedName) {
+      const nowIso = new Date().toISOString();
+      const guestId = `GST-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+      const invitationToken = queryToken || crypto.randomBytes(16).toString('hex');
+      const normalizedSlug = createSlug(decodedName);
+
+      guest = {
+        guestId,
+        khmerName: decodedName,
+        englishName: '',
+        slug: normalizedSlug,
+        invitationToken,
+        phoneNumber: '',
+        category: 'Friends',
+        allowedAttendees: 2,
+        invitationStatus: 'Opened',
+        rsvpStatus: 'Pending',
+        confirmedAttendees: 0,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+      db.Guests.unshift(guest);
+      saveDb(db);
+
+      if (secrets.gasWebAppUrl) {
+        callGoogleAppsScript('createGuest', {
+          guest: {
+            ...guest,
+            personalizedUrl: `/invitation/${guest.slug}`,
+          },
+        }).catch(() => {});
+      }
+    }
+  }
 
   if (!guest) {
     res.status(404).json({
@@ -2141,10 +2611,300 @@ app.post('/api/admin/telegram/test', requireAdminAuth, async (_req: Request, res
 });
 
 // ============================================================================
+// TELEGRAM BOT LINK GENERATOR (WEBHOOK + CONNECT + POLLING)
+// ============================================================================
+
+app.post('/api/telegram/webhook', async (req: Request, res: Response) => {
+  try {
+    const queryBotToken = String(req.query.bt || '').trim();
+    const querySiteUrl = String(req.query.site || '').trim();
+    const proto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https');
+    const host = String(req.headers['x-forwarded-host'] || req.get('host') || '');
+    const inferredSiteUrl =
+      querySiteUrl || (host ? `${proto}://${host}` : DEFAULT_PUBLIC_WEBSITE_URL);
+
+    await handleIncomingTelegramUpdate(
+      req.body,
+      queryBotToken || undefined,
+      inferredSiteUrl
+    );
+    res.status(200).json({ ok: true });
+  } catch (err: any) {
+    res.status(200).json({ ok: true, warning: err?.message });
+  }
+});
+
+app.get('/api/telegram/status', async (_req: Request, res: Response) => {
+  const secrets = loadRuntimeSecrets();
+  let botUsername = secrets.telegramBotUsername || '';
+  let botFirstName = secrets.telegramBotFirstName || '';
+
+  if (secrets.telegramBotToken && !botUsername) {
+    try {
+      const meRes = await fetch(
+        `https://api.telegram.org/bot${secrets.telegramBotToken}/getMe`
+      );
+      const meJson: any = await meRes.json();
+      if (meRes.ok && meJson?.ok && meJson?.result) {
+        botUsername = meJson.result.username || '';
+        botFirstName = meJson.result.first_name || '';
+        secrets.telegramBotUsername = botUsername;
+        secrets.telegramBotFirstName = botFirstName;
+        saveRuntimeSecrets(secrets);
+      }
+    } catch {
+      // Ignore network error
+    }
+  }
+
+  res.json({
+    ok: true,
+    connected: Boolean(secrets.telegramBotToken),
+    botUsername,
+    botFirstName,
+    chatIdConfigured: Boolean(secrets.telegramChatId),
+    chatIdMasked: maskChatId(secrets.telegramChatId),
+    publicWebsiteUrl: secrets.publicWebsiteUrl || DEFAULT_PUBLIC_WEBSITE_URL,
+  });
+});
+
+app.post('/api/telegram/connect', async (req: Request, res: Response) => {
+  const { telegramBotToken, telegramChatId, publicWebsiteUrl } = req.body || {};
+  const secrets = loadRuntimeSecrets();
+  const db = loadDb();
+
+  const tokenToUse = String(telegramBotToken || secrets.telegramBotToken || '').trim();
+  if (!tokenToUse) {
+    res.status(400).json({
+      ok: false,
+      error: 'សូមបញ្ចូល Telegram Bot Token (ពី @BotFather) ជាមុនសិន។',
+    });
+    return;
+  }
+
+  const cleanWebsiteUrl = String(
+    publicWebsiteUrl || secrets.publicWebsiteUrl || DEFAULT_PUBLIC_WEBSITE_URL
+  )
+    .trim()
+    .replace(/\/+$/, '');
+
+  // 1. Verify Bot Token with Telegram getMe API
+  let botUsername = '';
+  let botFirstName = '';
+  try {
+    const meRes = await fetch(`https://api.telegram.org/bot${tokenToUse}/getMe`);
+    const meJson: any = await meRes.json();
+    if (!meRes.ok || !meJson?.ok || !meJson?.result) {
+      res.status(400).json({
+        ok: false,
+        error:
+          'Telegram Bot Token មិនត្រឹមត្រូវទេ។ សូមពិនិត្យមើល Token ពី @BotFather ម្តងទៀត។',
+      });
+      return;
+    }
+    botUsername = meJson.result.username || '';
+    botFirstName = meJson.result.first_name || '';
+  } catch (err: any) {
+    res.status(500).json({
+      ok: false,
+      error: `មិនអាចភ្ជាប់ទៅកាន់ Telegram API បានទេ៖ ${err?.message || 'Network error'}`,
+    });
+    return;
+  }
+
+  secrets.telegramBotToken = tokenToUse;
+  secrets.telegramBotUsername = botUsername;
+  secrets.telegramBotFirstName = botFirstName;
+  secrets.publicWebsiteUrl = cleanWebsiteUrl;
+  if (typeof telegramChatId === 'string' && telegramChatId.trim() !== '') {
+    secrets.telegramChatId = telegramChatId.trim();
+  }
+  saveRuntimeSecrets(secrets);
+
+  // 2. Configure Webhook vs Polling depending on environment
+  const isAiStudioPreview = cleanWebsiteUrl.includes('.run.app');
+  let mode: 'WEBHOOK' | 'POLLING' = 'POLLING';
+
+  try {
+    if (process.env.VERCEL || (!isAiStudioPreview && cleanWebsiteUrl.startsWith('https://'))) {
+      const webhookUrl = `${cleanWebsiteUrl}/api/telegram/webhook?bt=${encodeURIComponent(
+        tokenToUse
+      )}&site=${encodeURIComponent(cleanWebsiteUrl)}`;
+      const whRes = await fetch(`https://api.telegram.org/bot${tokenToUse}/setWebhook`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          url: webhookUrl,
+          allowed_updates: ['message', 'edited_message'],
+        }),
+      });
+      const whJson: any = await whRes.json();
+      if (whRes.ok && whJson?.ok) {
+        mode = 'WEBHOOK';
+      }
+    } else {
+      // In AI Studio container or localhost, clear webhook so background getUpdates polling receives messages immediately
+      await fetch(`https://api.telegram.org/bot${tokenToUse}/deleteWebhook`, {
+        method: 'POST',
+      });
+      mode = 'POLLING';
+    }
+  } catch {
+    // Ignore webhook setup error; polling will still work
+  }
+
+  // Also set bot commands in Telegram menu for convenience
+  fetch(`https://api.telegram.org/bot${tokenToUse}/setMyCommands`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      commands: [
+        { command: 'start', description: 'របៀបសរសេរឈ្មោះភ្ញៀវដើម្បីបង្កើត Link សំបុត្រអញ្ជើញ' },
+        { command: 'list', description: 'មើលបញ្ជីឈ្មោះភ្ញៀវ និង Link ដែលបានបង្កើតរួច' },
+      ],
+    }),
+  }).catch(() => {});
+
+  // Sync to Google Apps Script if configured
+  if (secrets.gasWebAppUrl) {
+    callGoogleAppsScript('configureTelegramProperties', {
+      botToken: secrets.telegramBotToken,
+      chatId: secrets.telegramChatId || undefined,
+      websiteUrl: secrets.publicWebsiteUrl,
+    }).catch(() => {});
+  }
+
+  appendLog(
+    db,
+    'TELEGRAM_BOT_CONNECTED',
+    'admin',
+    'SUCCESS',
+    `Connected Telegram Bot @${botUsername} (${mode}) for instant guest link generation.`
+  );
+
+  // If Chat ID is already known, send a confirmation message to Telegram
+  if (secrets.telegramChatId) {
+    const readyHtml = [
+      '✅ <b>ភ្ជាប់ប្រព័ន្ធ Telegram Bot ជោគជ័យ!</b>',
+      '━━━━━━━━━━━━━━━━━━',
+      'ឥឡូវនេះ លោកអ្នកគ្រាន់តែសរសេរ <b>«ឈ្មោះភ្ញៀវកិត្តិយស»</b> ផ្ញើមកក្នុង Bot នេះ នោះ Bot នឹងបង្កើតជា <b>Link សំបុត្រអញ្ជើញ</b> ត្រឡប់មកវិញភ្លាមៗដោយមិនចាំបាច់ចូល Website Admin!',
+      '',
+      '📌 <b>សាកល្បងសរសេរឈ្មោះភ្ញៀវឥឡូវនេះ ឧទាហរណ៍៖</b>',
+      '<code>ឯកឧត្តម សុខ ដារ៉ា និង លោកជំទាវ</code>',
+    ].join('\n');
+    sendTelegramReplyToChat(
+      tokenToUse,
+      secrets.telegramChatId,
+      readyHtml,
+      readyHtml.replace(/<[^>]+>/g, '')
+    ).catch(() => {});
+  }
+
+  res.json({
+    ok: true,
+    connected: true,
+    mode,
+    botUsername,
+    botFirstName,
+    publicWebsiteUrl: cleanWebsiteUrl,
+    chatIdConfigured: Boolean(secrets.telegramChatId),
+  });
+});
+
+let telegramPollerStarted = false;
+let lastInitializedPollerToken = '';
+
+function startTelegramPollingLoop() {
+  if (telegramPollerStarted || process.env.VERCEL) return;
+  telegramPollerStarted = true;
+
+  const pollTick = async () => {
+    try {
+      const secrets = loadRuntimeSecrets();
+      const token = secrets.telegramBotToken;
+      if (!token) {
+        setTimeout(pollTick, 3000);
+        return;
+      }
+
+      if (token !== lastInitializedPollerToken) {
+        lastInitializedPollerToken = token;
+        try {
+          const whInfoRes = await fetch(`https://api.telegram.org/bot${token}/getWebhookInfo`);
+          const whInfo: any = await whInfoRes.json();
+          const currentWhUrl = String(whInfo?.result?.url || '');
+          // If webhook points to AI Studio (.run.app) or localhost or has errors, delete it so getUpdates works
+          if (
+            currentWhUrl &&
+            (currentWhUrl.includes('.run.app') ||
+              currentWhUrl.includes('localhost') ||
+              whInfo?.result?.last_error_message)
+          ) {
+            await fetch(`https://api.telegram.org/bot${token}/deleteWebhook`, {
+              method: 'POST',
+            });
+          }
+        } catch {
+          // Ignore
+        }
+      }
+
+      const offset = Number(secrets.telegramLastUpdateId || 0) + 1;
+      const res = await fetch(
+        `https://api.telegram.org/bot${token}/getUpdates?offset=${offset}&timeout=2&allowed_updates=${encodeURIComponent(
+          JSON.stringify(['message', 'edited_message'])
+        )}`
+      );
+
+      if (res.status === 409) {
+        // Webhook is active; if we are in local/AI Studio environment and user hasn't set an external Vercel webhook, clear it
+        const siteUrl = String(secrets.publicWebsiteUrl || '');
+        if (!siteUrl || siteUrl.includes('.run.app') || siteUrl.includes('localhost')) {
+          await fetch(`https://api.telegram.org/bot${token}/deleteWebhook`, {
+            method: 'POST',
+          });
+        }
+        setTimeout(pollTick, 3000);
+        return;
+      }
+
+      const data: any = await res.json();
+      if (res.ok && data?.ok && Array.isArray(data.result) && data.result.length > 0) {
+        let maxUpdateId = Number(secrets.telegramLastUpdateId || 0);
+        for (const upd of data.result) {
+          if (typeof upd.update_id === 'number' && upd.update_id > maxUpdateId) {
+            maxUpdateId = upd.update_id;
+          }
+        }
+        // Save offset before processing to prevent duplicate replies
+        const freshSecrets = loadRuntimeSecrets();
+        freshSecrets.telegramLastUpdateId = maxUpdateId;
+        saveRuntimeSecrets(freshSecrets);
+
+        for (const upd of data.result) {
+          await handleIncomingTelegramUpdate(
+            upd,
+            token,
+            freshSecrets.publicWebsiteUrl || DEFAULT_PUBLIC_WEBSITE_URL
+          );
+        }
+      }
+    } catch {
+      // Ignore transient network errors
+    }
+    setTimeout(pollTick, 2000);
+  };
+
+  setTimeout(pollTick, 1200);
+}
+
+// ============================================================================
 // STANDALONE DEV / CONTAINER SERVER (Skipped when imported as Vercel Function)
 // ============================================================================
 async function startStandaloneServer() {
   const PORT = Number(process.env.PORT || 3000);
+
+  startTelegramPollingLoop();
 
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');

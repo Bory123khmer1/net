@@ -116,6 +116,8 @@ export function WeddingInvitationPage() {
   const { slug } = useParams<{ slug?: string }>();
   const [searchParams] = useSearchParams();
   const tokenParam = searchParams.get('token') || '';
+  const queryGuestName =
+    searchParams.get('name') || searchParams.get('guest') || '';
 
   const [settings, setSettings] = useState<WeddingSettings | null>(null);
   const [wishes, setWishes] = useState<WeddingWishRecord[]>([]);
@@ -210,9 +212,13 @@ export function WeddingInvitationPage() {
           weddingAudio.setSourceUrl(data.settings?.backgroundMusicUrl || '');
         }
 
-        if (slug || tokenParam) {
-          const identifier = slug || tokenParam;
-          const query = tokenParam ? `?token=${encodeURIComponent(tokenParam)}` : '';
+        if (slug || tokenParam || queryGuestName) {
+          const identifier = slug || tokenParam || queryGuestName;
+          const params = new URLSearchParams();
+          if (tokenParam) params.set('token', tokenParam);
+          if (queryGuestName) params.set('name', queryGuestName);
+          const query = params.toString() ? `?${params.toString()}` : '';
+
           const invRes = await fetch(
             `/api/public/invitation/${encodeURIComponent(identifier)}${query}`
           );
@@ -239,7 +245,34 @@ export function WeddingInvitationPage() {
                 setRsvpAttendees(inv.allowedAttendees >= 2 ? 2 : 1);
               }
             } else {
-              setInvitationError(invData.error || 'រកមិនឃើញលិខិតអញ្ជើញនេះទេ');
+              // Fallback: decode guest name directly from slug or query param
+              const decodedName = (
+                queryGuestName ||
+                decodeURIComponent(identifier).replace(/[-_]+/g, ' ')
+              )
+                .replace(/\s+/g, ' ')
+                .trim();
+              if (decodedName) {
+                const fallbackInv: PublicGuestInvitation = {
+                  guestId: `GST-DIRECT`,
+                  khmerName: decodedName,
+                  englishName: '',
+                  slug: identifier,
+                  invitationToken: tokenParam,
+                  category: 'Friends',
+                  allowedAttendees: 2,
+                  invitationStatus: 'Opened',
+                  rsvpStatus: 'Pending',
+                  existingRsvp: null,
+                };
+                setGuestInvitation(fallbackInv);
+                setInvitationError(null);
+                setWishName(decodedName);
+                setRsvpGuestName(decodedName);
+                setRsvpAttendees(2);
+              } else {
+                setInvitationError(invData.error || 'រកមិនឃើញលិខិតអញ្ជើញនេះទេ');
+              }
             }
           }
         }
@@ -253,7 +286,7 @@ export function WeddingInvitationPage() {
     return () => {
       mounted = false;
     };
-  }, [slug, tokenParam]);
+  }, [slug, tokenParam, queryGuestName]);
 
   useEffect(() => {
     const targetIso = settings?.weddingDateISO || '2026-12-04T17:00:00+07:00';

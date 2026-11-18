@@ -264,30 +264,65 @@ export function SetupGuidePage() {
         {/* Section 3: Telegram Bot Setup Instructions */}
         <section
           id="telegram-guide"
-          className="rounded-2xl bg-[#FBF8F1] border border-[#B88928]/35 p-6 sm:p-8 space-y-4"
+          className="rounded-2xl bg-[#FBF8F1] border border-[#B88928]/35 p-6 sm:p-8 space-y-5"
         >
           <div className="flex items-center gap-2.5">
             <Send className="w-5 h-5 text-[#8B6514]" />
-            <h2 className="font-en-display text-lg sm:text-xl font-semibold text-[#2A2118]">
-              3. Telegram Bot Setup &amp; Script Properties Security
+            <h2 className="font-khmer-title text-lg sm:text-xl text-[#2A2118]">
+              3. ការដាក់ Telegram Bot នៅក្នុង Google Apps Script (Script Properties)
             </h2>
           </div>
 
-          <ol className="list-decimal pl-5 space-y-2.5 text-sm text-[#4A3B28] leading-relaxed">
+          <p className="text-sm text-[#4A3B28] leading-relaxed font-khmer-body">
+            នៅក្នុង Google Apps Script សូមចុចរូប <strong>Project Settings (⚙️)</strong> នៅរបារខាងឆ្វេង ➔ អូសចុះក្រោមទៅកាន់ <strong>Script Properties</strong> ➔ ចុច <strong>Add script property</strong> រួចដាក់ឈ្មោះ (Property) និងតម្លៃ (Value) ដូចខាងក្រោម៖
+          </p>
+
+          <div className="overflow-x-auto rounded-xl border border-[#B88928]/30 bg-[#FFFDF9]">
+            <table className="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr className="bg-[#F5EFE2] border-b border-[#B88928]/25 text-[#5C4414]">
+                  <th className="py-3 px-4 font-semibold">Property (ឈ្មោះ Key)</th>
+                  <th className="py-3 px-4 font-semibold">Value (តម្លៃត្រូវដាក់)</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#B88928]/15">
+                <tr>
+                  <td className="py-3 px-4 font-mono font-semibold text-[#8B6514]">TELEGRAM_BOT_TOKEN</td>
+                  <td className="py-3 px-4 text-[#4A3B28]">
+                    <code className="font-mono bg-[#F3E9D6] px-1.5 py-0.5 rounded">9058385149:AAEBjRbW_3qBds1_JVbgOW9APVSPKATsjeY</code>
+                  </td>
+                </tr>
+                <tr>
+                  <td className="py-3 px-4 font-mono font-semibold text-[#8B6514]">TELEGRAM_CHAT_ID</td>
+                  <td className="py-3 px-4 text-[#4A3B28]">
+                    <code className="font-mono bg-[#F3E9D6] px-1.5 py-0.5 rounded">786454995,1167315493</code>
+                  </td>
+                </tr>
+                <tr>
+                  <td className="py-3 px-4 font-mono font-semibold text-[#8B6514]">WEBSITE_URL</td>
+                  <td className="py-3 px-4 text-[#4A3B28] font-mono break-all">
+                    https://net-taupe-three.vercel.app/
+                  </td>
+                </tr>
+                <tr>
+                  <td className="py-3 px-4 font-mono font-semibold text-[#8B6514]">WEB_APP_URL</td>
+                  <td className="py-3 px-4 text-[#4A3B28] font-mono break-all">
+                    https://script.google.com/macros/s/AKfycbwtMCfrMhujY1JHFP6LQLnLfni69CGWoTuoleHzacBctFn7jCf7shv1eGdMao7D1C3B/exec
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <ol className="list-decimal pl-5 space-y-2 text-sm text-[#4A3B28] leading-relaxed font-khmer-body">
             <li>
-              Open Telegram and message <strong>@BotFather</strong> &rarr; send <code className="font-mono text-xs bg-[#F3E9D6] px-1.5 py-0.5 rounded">/newbot</code> &rarr; copy your <strong>Bot Token</strong> (e.g., <code className="font-mono text-xs">123456789:ABCdef...</code>).
+              បន្ទាប់ពីចុច <strong>Save script properties</strong> រួច សូមត្រឡប់មកកាន់ <strong>Editor (&lt; &gt;)</strong> វិញ។
             </li>
             <li>
-              Start a conversation with your new bot in Telegram (click <strong>Start</strong>), or add the bot to your wedding organizers Telegram group.
+              ជ្រើសរើសមុខងារ <code className="font-mono text-xs bg-[#F3E9D6] px-1.5 py-0.5 rounded">setupDatabase</code> រួចចុច <strong>Run</strong>។
             </li>
             <li>
-              Find your <strong>Telegram Chat ID</strong> (for example by messaging <strong>@userinfobot</strong> or calling <code className="font-mono text-xs">https://api.telegram.org/bot&lt;TOKEN&gt;/getUpdates</code> in your browser after sending a message to your bot).
-            </li>
-            <li>
-              Store <code className="font-mono text-xs bg-[#F3E9D6] px-1.5 py-0.5 rounded">TELEGRAM_BOT_TOKEN</code> and <code className="font-mono text-xs bg-[#F3E9D6] px-1.5 py-0.5 rounded">TELEGRAM_CHAT_ID</code> in Google Apps Script under <strong>Project Settings (⚙️) &rarr; Script Properties</strong>, OR enter them in the protected <strong>Admin Dashboard &rarr; Integration Settings</strong> tab (which saves them server-side and forwards them to Google Apps Script <code className="font-mono text-xs">ScriptProperties</code> without ever exposing the token to the frontend).
-            </li>
-            <li>
-              Click <strong>Send Test Telegram Notification</strong> in the Admin Dashboard to verify live delivery to your Telegram chat and confirm the entry in <code className="font-mono text-xs">ActivityLogs</code>.
+              ជ្រើសរើសមុខងារ <code className="font-mono text-xs bg-[#F3E9D6] px-1.5 py-0.5 rounded">setupTelegramWebhook</code> រួចចុច <strong>Run</strong> ដើម្បីឱ្យ Telegram Bot អាចទទួលឈ្មោះភ្ញៀវ និងបង្កើត Link សំបុត្រអញ្ជើញឆ្លើយតបមកវិញដោយស្វ័យប្រវត្តិ!
             </li>
           </ol>
         </section>
